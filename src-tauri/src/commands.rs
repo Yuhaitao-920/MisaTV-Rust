@@ -53,6 +53,25 @@ pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> 
         }
     }
     next.sites = next.site_configs.iter().map(|s| s.name.clone()).collect();
+
+    // 完整 TVBox 配置附带直播源与加固壳地址，一并导入
+    let lives = cms::parse_lives(&body);
+    if !lives.is_empty() {
+        // 合并而非覆盖：保留用户已有频道，按 url 去重
+        for ch in lives {
+            if !next.live_channels.iter().any(|c| c.url == ch.url) {
+                next.live_channels.push(ch);
+            }
+        }
+    }
+    if let Ok(root) = serde_json::from_str::<serde_json::Value>(body.trim()) {
+        if let Some(spider) = root.get("spider").and_then(serde_json::Value::as_str) {
+            if !spider.is_empty() {
+                next.spider_url = spider.to_string();
+            }
+        }
+    }
+
     let count = sites.len();
     store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
     Ok(count)

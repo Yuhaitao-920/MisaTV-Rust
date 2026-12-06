@@ -24,6 +24,9 @@ pub struct AppState {
     pub netdisks: Vec<NetdiskAccount>,
     #[serde(default)]
     pub webdavs: Vec<WebDavAccount>,
+    /// 订阅附带的蜘蛛加固壳地址（TVBox spider 字段），供使用者部署
+    #[serde(default)]
+    pub spider_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -125,6 +128,15 @@ pub struct SiteConfig {
     pub enabled: bool,
     #[serde(default)]
     pub filterable: bool,
+    /// TVBox 站点类型：0=XML API, 1=JSON API, 3=蜘蛛（csp_ 类名）
+    #[serde(default)]
+    pub site_type: i32,
+    /// 蜘蛛扩展配置（ext 字段，通常是配置地址）
+    #[serde(default)]
+    pub ext: String,
+    /// 是否可首页展示（indexs）
+    #[serde(default)]
+    pub indexs: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -214,6 +226,7 @@ impl Default for AppState {
             settings: AppSettings::default(),
             netdisks: Vec::new(),
             webdavs: Vec::new(),
+            spider_url: String::new(),
         }
     }
 }

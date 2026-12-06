@@ -7,6 +7,9 @@ export interface SiteConfig {
   searchable: boolean;
   enabled: boolean;
   filterable: boolean;
+  siteType?: number;
+  ext?: string;
+  indexs?: boolean;
 }
 
 export interface Vod {
@@ -69,6 +72,7 @@ export interface AppState {
   searchHistory?: string[];
   settings?: AppSettings;
   netdisks?: NetdiskAccount[];
+  spiderUrl?: string;
 }
 
 export interface NetdiskAccount {

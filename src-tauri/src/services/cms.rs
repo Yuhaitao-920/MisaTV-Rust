@@ -19,26 +19,44 @@ fn as_bool(value: Option<&Value>) -> bool {
     }
 }
 
-/// 解析 TVBox JSON 订阅。支持多仓 urls 数组，api 中多地址用 + 分隔时取第一个。
+/// 解析 TVBox JSON 订阅。兼容两种主流格式：
+///   1. `{ "urls": [ {name, api, ...}, ... ] }` —— 精简订阅
+///   2. `{ "sites": [ {key, name, type, api, ext, ...}, ... ] }` —— 完整 TVBox 配置（可含 spider 加固壳）
+/// api 中多地址用 + 分隔时取第一个；type=3 的 csp_xxxGuard 为蜘蛛类名，原样保留。
 pub fn parse_subscription(text: &str) -> Result<Vec<SiteConfig>, String> {
     let root: Value = serde_json::from_str(text.trim()).map_err(|e| format!("订阅 JSON 解析失败: {e}"))?;
-    let urls = root
-        .get("urls")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "订阅中没有 urls 数组".to_string())?;
+
+    // 兼容 urls / sites 两种数组键；也允许根节点直接是数组
+    let items: &[Value] = if let Some(arr) = root.as_array() {
+        arr
+    } else if let Some(arr) = root.get("urls").and_then(Value::as_array)
+        .or_else(|| root.get("sites").and_then(Value::as_array))
+    {
+        arr
+    } else {
+        return Err("订阅中没有 urls / sites 数组".to_string());
+    };
 
     let mut sites = Vec::new();
-    for item in urls {
+    let mut seen = std::collections::HashSet::new();
+    for item in items {
         let name = as_string(item.get("name")).unwrap_or_default();
         let raw_api = as_string(item.get("api")).unwrap_or_default();
         if name.is_empty() || raw_api.is_empty() {
             continue;
         }
+        // 多 API 用 + 分隔取第一个；csp_ 蜘蛛类名不含 +，原样保留
         let api = raw_api.split('+').next().unwrap_or(&raw_api).trim().to_string();
         if api.is_empty() {
             continue;
         }
         let key = as_string(item.get("key")).unwrap_or_else(|| name.clone());
+        if !seen.insert(key.clone()) {
+            continue; // 去重：同一 key 只保留首个
+        }
+        let site_type = item.get("type").and_then(Value::as_i64).unwrap_or(0) as i32;
+        // indexs 可能是数字（1）或布尔
+        let indexs = as_bool(item.get("indexs"));
         sites.push(SiteConfig {
             key,
             name,
@@ -46,9 +64,36 @@ pub fn parse_subscription(text: &str) -> Result<Vec<SiteConfig>, String> {
             searchable: as_bool(item.get("searchable")),
             enabled: true,
             filterable: as_bool(item.get("filterable")),
+            site_type,
+            ext: as_string(item.get("ext")).unwrap_or_default(),
+            indexs,
         });
     }
+    if sites.is_empty() {
+        return Err("订阅中没有可用的站点（urls / sites 均为空）".to_string());
+    }
     Ok(sites)
+}
+
+/// 解析订阅中的直播源（lives 数组），对齐 TVBox 格式。
+pub fn parse_lives(text: &str) -> Vec<crate::models::LiveChannel> {
+    let root: Value = match serde_json::from_str(text.trim()) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    let lives = match root.get("lives").and_then(Value::as_array) {
+        Some(a) => a,
+        None => return Vec::new(),
+    };
+    lives.iter().filter_map(|item| {
+        let name = as_string(item.get("name"))?;
+        let url = as_string(item.get("url"))?;
+        Some(crate::models::LiveChannel {
+            name,
+            url,
+            group: Some(as_string(item.get("group")).unwrap_or_default()),
+        })
+    }).collect()
 }
 
 fn build_url(api: &str, params: &[(String, String)]) -> Result<String, String> {
@@ -230,7 +275,21 @@ fn parse_list(root: &Value, source: &str) -> VodList {
     }
 }
 
+/// csp_ 前缀是 TVBox 蜘蛛类名（如 csp_NewDouBanGuard），不是 HTTP 地址，
+/// 需要使用者自备加固壳 JAR + JRE 才能执行；这里给出明确提示而非拼 URL 失败。
+fn guard_spider_error(site: &SiteConfig) -> Option<String> {
+    if site.site_type == 3 || site.api.starts_with("csp_") {
+        Some(format!(
+            "「{}」是蜘蛛站点（{}），需自备加固壳 JAR 与 JRE 才能播放；本项目不内置脚本引擎。",
+            site.name, site.api
+        ))
+    } else {
+        None
+    }
+}
+
 pub async fn fetch_home(site: &SiteConfig, type_id: Option<&str>, page: i32) -> Result<VodList, String> {
+    if let Some(err) = guard_spider_error(site) { return Err(err); }
     let mut params = vec![
         ("ac".to_string(), "list".to_string()),
         ("pg".to_string(), page.to_string()),
@@ -248,6 +307,7 @@ pub async fn search(site: &SiteConfig, keyword: &str) -> Result<VodList, String>
     if !site.searchable {
         return Err("该站点不支持搜索".to_string());
     }
+    if let Some(err) = guard_spider_error(site) { return Err(err); }
     let url = build_url(
         &site.api,
         &[
@@ -256,4 +316,43 @@ pub async fn search(site: &SiteConfig, keyword: &str) -> Result<VodList, String>
         ],
     )?;
     fetch_list(&url, &site.name).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_full_tvbox_config_sites() {
+        let json = r#"{
+            "spider": "http://example.com/shell.jar;md5;abc",
+            "sites": [
+                {"key":"Douban","name":"免费分享","type":3,"api":"csp_NewDouBanGuard","searchable":0,"indexs":1,"ext":"http://ext.txt"},
+                {"key":"MyPan","name":"我的网盘","type":3,"api":"csp_MyPanGuard","searchable":1,"filterable":1},
+                {"key":"Douban","name":"重复项","type":3,"api":"csp_Dup","searchable":0}
+            ],
+            "lives": [{"name":"CCTV","url":"http://x.m3u8","group":"央视"}]
+        }"#;
+        let sites = parse_subscription(json).expect("应解析成功");
+        assert_eq!(sites.len(), 2, "重复 key 应被去重");
+        assert_eq!(sites[0].api, "csp_NewDouBanGuard");
+        assert_eq!(sites[0].site_type, 3);
+        assert_eq!(sites[0].ext, "http://ext.txt");
+        assert!(sites[0].indexs);
+        assert!(sites[1].searchable);
+
+        let lives = parse_lives(json);
+        assert_eq!(lives.len(), 1);
+        assert_eq!(lives[0].name, "CCTV");
+        assert_eq!(lives[0].group.as_deref(), Some("央视"));
+    }
+
+    #[test]
+    fn parse_legacy_urls_array() {
+        let json = r#"{"urls":[{"name":"旧站点","api":"http://a.com/api.php+http://b.com/api.php","searchable":1}]}"#;
+        let sites = parse_subscription(json).expect("应解析成功");
+        assert_eq!(sites.len(), 1);
+        assert_eq!(sites[0].api, "http://a.com/api.php", "多 API 应取第一个");
+        assert!(sites[0].searchable);
+    }
 }
