@@ -362,14 +362,42 @@ function currentSiteDisplayName(): string | undefined {
     ?? '全部站点';
 }
 
+/** 用户是否显式选过站点（含主动选“全部站点”）。用于区分“从未选过”与“主动聚合”。 */
+function siteChoiceMade(): boolean {
+  try {
+    return localStorage.getItem('misatv.siteChoiceMade') === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** 持久化当前站点选择，重启后保持。 */
 function selectSite(siteKey: string | null) {
   activeSiteKey = siteKey;
   try {
     if (siteKey) localStorage.setItem('misatv.activeSiteKey', siteKey);
     else localStorage.removeItem('misatv.activeSiteKey');
+    localStorage.setItem('misatv.siteChoiceMade', '1');
   } catch {
     // 忽略隐私模式下的存储失败
+  }
+}
+
+/**
+ * 新用户默认选中第一个启用站点：对齐上游 activeSite 单站点模式。
+ * 默认聚合全部站点会并发初始化上百个加固壳，把应用拖到 ANR / 反复重启，
+ * 表现为“一直转圈、点不动”。只有用户主动在站点选择器选“全部站点”时才聚合。
+ */
+function ensureDefaultSite() {
+  if (activeSiteKey || siteChoiceMade()) return;
+  const first = (store.state?.siteConfigs ?? []).find((s) => s.enabled !== false);
+  if (!first) return;
+  activeSiteKey = first.key;
+  try {
+    localStorage.setItem('misatv.activeSiteKey', first.key);
+    localStorage.setItem('misatv.siteChoiceMade', '1');
+  } catch {
+    // 忽略
   }
 }
 
@@ -492,6 +520,8 @@ async function renderTab() {
 
   switch (currentTab) {
     case 'home': {
+      // 新用户默认选中第一个站点，避免聚合抓全部站点导致卡死（对齐上游 activeSite）。
+      ensureDefaultSite();
       const siteNames = store.state?.sites ?? [];
       const generation = ++homeGeneration;
       // 冷启动秒开：先读上次缓存立即显示，再后台静默刷新，避免长时间停在加载态。

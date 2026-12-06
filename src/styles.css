@@ -538,3 +538,29 @@ input { outline: none; }
   .im-hero__card { flex-basis: 88vw; }
   .im-hero__title { font-size: 17px; }
 }
+
+/* ============================================================
+   追片页（对齐上游 history_page / favorites_page）
+   ============================================================ */
+.lib-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 6px 2px 12px; }
+.lib-title { font-family: var(--font-title); font-size: 24px; font-weight: 800; letter-spacing: -.4px; }
+.lib-sub { font-size: 12px; color: var(--text-faint); margin-top: 3px; }
+.lib-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.lib-search { flex: 1; }
+.lib-search svg { width: 17px; height: 17px; color: var(--text-faint); flex: 0 0 auto; }
+.lib-source { flex: 0 0 auto; }
+.lib-tabs { padding-bottom: 14px; }
+.lib-row {
+  position: relative; display: flex; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--divider); border-radius: var(--r-card);
+  padding: 10px 12px; margin-bottom: 10px;
+}
+.lib-row__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; background: none; border: 0; color: inherit; }
+.lib-row__thumb { width: 52px; height: 68px; flex: 0 0 52px; border-radius: 9px; object-fit: cover; background: var(--card-2); }
+.lib-row__body { flex: 1; min-width: 0; display: block; }
+.lib-row__title { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-row__sub { display: block; font-size: 11px; color: var(--text-faint); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-row__progress { display: block; height: 3px; border-radius: 3px; background: var(--divider); margin-top: 10px; overflow: hidden; }
+.lib-row__progress > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.lib-row__del { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; color: var(--text-faint); font-size: 12px; background: none; border: 0; }
+.lib-row__del:hover { background: var(--accent-soft); color: var(--danger); }
