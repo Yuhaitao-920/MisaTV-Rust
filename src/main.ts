@@ -231,13 +231,18 @@ async function renderTab() {
 
   switch (currentTab) {
     case 'home': {
+      const siteNames = store.state?.sites ?? [];
+      // 先渲染加载态：有站点时说明正在并发取数据，无站点时提示去导入。
+      if (siteNames.length) {
+        host.innerHTML = renderHome([], [], siteNames, true);
+      }
       let list: VodList = { list: [], categories: [], page: 1, pageCount: 1 };
       try {
         list = await fetchHome();
       } catch {
         // 预览环境忽略
       }
-      host.innerHTML = renderHome(list.list, list.categories, store.state?.sites ?? []);
+      host.innerHTML = renderHome(list.list, list.categories, siteNames);
       bindHome(host, {
         openDetail: (id, title) => openDetail(id, title),
         openImport: () => renderImportDialog(() => void renderTab()),

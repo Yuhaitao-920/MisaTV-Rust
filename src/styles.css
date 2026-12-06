@@ -345,6 +345,9 @@ input { outline: none; }
 .list-row__title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list-row__sub { font-size: 11px; color: var(--text-faint); margin-top: 4px; }
 .empty { text-align: center; color: var(--text-faint); padding: 60px 20px; font-size: 13px; }
+.home-loading { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.home-loading__spinner { width: 28px; height: 28px; border: 3px solid var(--divider); border-top-color: var(--accent); border-radius: 50%; animation: home-spin 0.9s linear infinite; }
+@keyframes home-spin { to { transform: rotate(360deg); } }
 .setting-group { margin-bottom: 14px; }
 .setting-item {
   display: flex; align-items: center; gap: 10px;

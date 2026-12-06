@@ -5,7 +5,7 @@ export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: string[]): string {
+export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: string[], loading = false): string {
   const chips = categories.length ? categories : [{ id: '', name: '全部' }];
 
   return `
@@ -53,9 +53,11 @@ export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: st
           .join('')}
       </div>
       ${
-        vods.length
-          ? ''
-          : '<div class="empty">尚未导入站源或暂无数据。请在「设置 → 订阅」中导入你自己的 TVBox JSON。</div>'
+        loading
+          ? `<div class="empty home-loading"><span class="home-loading__spinner"></span>正在并发加载 ${siteNames.length} 个站点，请稍候…</div>`
+          : vods.length
+            ? ''
+            : '<div class="empty">尚未导入站源或暂无数据。请在「设置 → 订阅」中导入你自己的 TVBox JSON。</div>'
       }
     </div>`;
 }
