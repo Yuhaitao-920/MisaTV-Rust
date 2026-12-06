@@ -87,7 +87,8 @@ jobs:
               'com.squareup.okhttp3:okhttp:3.12.13',   # 传递 okio 1.17.x
               'com.google.code.gson:gson:2.10.1',
               'org.jsoup:jsoup:1.16.1',
-              'com.alibaba:fastjson:1.2.83',
+              # fastjson 标准版带 JAX-RS 可选依赖，会让 R8 因缺 jersey 类失败；
+              # 若后续日志确认壳需要 fastjson，再换 com.alibaba:fastjson:1.2.83:android 变体。
           ]
           lines = ['    implementation("%s")' % x for x in libs]
           block = ('    // TVBox 加固壳宿主库：外部 dex 反射链接，必须打进主 dex\n'
