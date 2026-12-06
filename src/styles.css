@@ -374,6 +374,14 @@ input { outline: none; }
 .dialog h2 { font-family: var(--font-title); font-size: 18px; margin: 0 0 14px; }
 .dialog p { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin: 0 0 10px; }
 .dialog__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.dialog select.dialog-input, .dialog textarea.dialog-input { appearance: none; resize: vertical; }
+.nd-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--divider); }
+.nd-tab {
+  flex: 1; padding: 9px 4px; background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--text-dim); font-size: 13px; cursor: pointer; transition: color .18s, border-color .18s;
+}
+.nd-tab.is-active { color: var(--accent); border-bottom-color: var(--accent); }
+.setting-item__label small { display: block; font-size: 10px; color: var(--text-faint); margin-top: 2px; }
 .toast {
   position: fixed; left: 50%; bottom: calc(96px + var(--safe-bottom));
   transform: translateX(-50%);

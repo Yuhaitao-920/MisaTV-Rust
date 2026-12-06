@@ -239,6 +239,18 @@ pub async fn netdisk_poll(config: services::netdisk::NetdiskConfig, state: Strin
     services::netdisk::poll(&config, &state).await
 }
 
+/// 内置网盘服务商列表（对齐上游 MisaTV 的 driveProviderNames）。
+#[tauri::command]
+pub fn netdisk_providers() -> Vec<services::netdisk::ProviderInfo> {
+    services::netdisk::providers()
+}
+
+/// 网盘分享免转存取链（夸克/UC），只返回直链，不转存到用户网盘。
+#[tauri::command]
+pub async fn netdisk_resolve(provider: String, share_url: String, cookie: String) -> Result<Vec<services::netdisk::ShareFile>, String> {
+    services::netdisk::resolve_share(&provider, &share_url, &cookie).await
+}
+
 #[tauri::command]
 pub fn save_netdisk(store: State<'_, StateStore>, account: crate::models::NetdiskAccount) -> Result<(), String> {
     let mut next = store.snapshot();

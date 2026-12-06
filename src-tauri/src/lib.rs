@@ -35,6 +35,8 @@ pub fn run() {
             commands::import_live,
             commands::netdisk_qr,
             commands::netdisk_poll,
+            commands::netdisk_providers,
+            commands::netdisk_resolve,
             commands::save_netdisk,
             commands::webdav_list,
             commands::save_webdav,

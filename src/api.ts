@@ -68,6 +68,16 @@ export interface AppState {
   favorites: Array<{ id: string; title: string; cover?: string }>;
   searchHistory?: string[];
   settings?: AppSettings;
+  netdisks?: NetdiskAccount[];
+}
+
+export interface NetdiskAccount {
+  provider: string;
+  session?: string;
+  cookie?: string;
+  token?: string;
+  nickname?: string;
+  avatar?: string;
 }
 
 export const defaultSettings: AppSettings = {
@@ -231,8 +241,10 @@ export const mpv: MpvHandle = {
 };
 
 // ---------- 阶段5：网盘 / WebDAV / BT ----------
-export interface NetdiskConfig { provider: string; qrEndpoint: string; pollEndpoint: string; userAgent?: string; }
-export interface QrSession { provider: string; qrUrl: string; qrDataUrl: string; state: string; expiresIn: number; }
+export interface NetdiskConfig { provider: string; qrEndpoint?: string; pollEndpoint?: string; userAgent?: string; }
+export interface QrSession { provider: string; qrUrl: string; qrDataUrl: string; state: string; expiresIn: number; loginKind?: string; tip?: string; }
+export interface NetdiskProvider { id: string; name: string; loginUrl: string; loginKind: string; direct: boolean; note: string; }
+export interface ShareFile { name: string; fid: string; size: number; isDir: boolean; downloadUrl: string; }
 export interface WebDavConfig { url: string; username?: string; password?: string; }
 export interface WebDavEntry { name: string; href: string; isDir: boolean; size: number; modified: string; }
 export interface BtInfo { isMagnet: boolean; infoHash?: string; displayName?: string; trackers: string[]; }
@@ -243,6 +255,15 @@ export async function netdiskQr(config: NetdiskConfig): Promise<QrSession> {
 }
 export async function netdiskPoll(config: NetdiskConfig, state: string): Promise<Record<string, unknown>> {
   return invoke<Record<string, unknown>>('netdisk_poll', { config, state });
+}
+export async function netdiskProviders(): Promise<NetdiskProvider[]> {
+  return invoke<NetdiskProvider[]>('netdisk_providers');
+}
+export async function saveNetdisk(account: NetdiskAccount): Promise<void> {
+  return invoke<void>('save_netdisk', { account });
+}
+export async function netdiskResolve(provider: string, shareUrl: string, cookie: string): Promise<ShareFile[]> {
+  return invoke<ShareFile[]>('netdisk_resolve', { provider, shareUrl, cookie });
 }
 export async function webdavList(config: WebDavConfig, path?: string): Promise<WebDavEntry[]> {
   return invoke<WebDavEntry[]>('webdav_list', { config, path: path ?? null });

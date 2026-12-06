@@ -36,6 +36,10 @@ pub struct NetdiskAccount {
     pub cookie: String,
     #[serde(default)]
     pub token: String,
+    #[serde(default)]
+    pub nickname: String,
+    #[serde(default)]
+    pub avatar: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
