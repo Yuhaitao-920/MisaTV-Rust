@@ -486,13 +486,18 @@ internal class SpiderHost(private val activity: Activity) {
         dexPath: String, optimizedDir: String, libraryPath: String, private val jars: List<File>,
     ) : DexClassLoader(dexPath, optimizedDir, libraryPath, SpiderDexClassLoader::class.java.classLoader) {
         override fun getResourceAsStream(name: String): InputStream? {
-            for (jar in jars) try {
-                ZipFile(jar).use { zip ->
-                    val e = zip.getEntry(name) ?: zip.getEntry(name.removePrefix("/")) ?: return@use
-                    val data = zip.getInputStream(e).use { it.readBytes() }
-                    return ByteArrayInputStream(data)
-                }
-            } catch (_: Throwable) {}
+            for (jar in jars) {
+                try {
+                    val zip = ZipFile(jar)
+                    val e = zip.getEntry(name) ?: zip.getEntry(name.removePrefix("/"))
+                    if (e != null) {
+                        val data = zip.getInputStream(e).use { it.readBytes() }
+                        zip.close()
+                        return ByteArrayInputStream(data)
+                    }
+                    zip.close()
+                } catch (_: Throwable) {}
+            }
             return super.getResourceAsStream(name)
         }
     }
