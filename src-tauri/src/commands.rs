@@ -7,9 +7,16 @@ use crate::{
     state::StateStore,
 };
 
-/// 并发抓取站点数量上限。加固壳每站点首次加载需解压 + 初始化，过高会拖慢整机，
-/// 8 路并发即可把 98 站点从数分钟压到十几秒。
-const FETCH_CONCURRENCY: usize = 8;
+/// 并发抓取站点数量上限。加固壳每站点首次加载需解压 + 初始化，过高会拖慢整机。
+const FETCH_CONCURRENCY: usize = 12;
+/// 单个站点抓取的硬超时。部分站点 DNS 解析失败或反复重试会挂住几十秒，
+/// 不设上限会拖垮整批首页加载，表现为"卡死"。超时即放弃该站点。
+const SITE_FETCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12);
+
+/// 给单个站点的抓取套上硬超时，超时返回 None（该站点被跳过）。
+async fn with_timeout<T>(future: impl std::future::Future<Output = T>) -> Option<T> {
+    tokio::time::timeout(SITE_FETCH_TIMEOUT, future).await.ok()
+}
 
 #[tauri::command]
 pub fn get_state(store: State<'_, StateStore>) -> AppState {
@@ -223,17 +230,19 @@ pub async fn fetch_home<R: tauri::Runtime>(
         let spider = spider_url.clone();
         let type_id = type_id.clone();
         async move {
+            let name = site.name.clone();
             let part = if site.site_type == 3 || site.api.starts_with("csp_") {
                 if spider.is_empty() {
                     return None;
                 }
-                services::spider_runtime::fetch_home(
+                with_timeout(services::spider_runtime::fetch_home(
                     &app, &site, &spider, type_id.as_deref(), page_num,
-                ).await
+                )).await
             } else {
-                cms::fetch_home(&site, type_id.as_deref(), page_num).await
+                with_timeout(cms::fetch_home(&site, type_id.as_deref(), page_num)).await
             };
-            Some((site.name.clone(), part))
+            // None 表示该站点超时，直接跳过，不让它拖住整批。
+            part.map(|p| (name, p))
         }
     }))
     .buffer_unordered(FETCH_CONCURRENCY)
@@ -385,15 +394,16 @@ pub async fn search_vods<R: tauri::Runtime>(
         let spider = spider_url.clone();
         let kw = keyword.clone();
         async move {
+            let name = site.name.clone();
             let part = if site.site_type == 3 || site.api.starts_with("csp_") {
                 if spider.is_empty() {
                     return None;
                 }
-                services::spider_runtime::search(&app, &site, &spider, &kw).await
+                with_timeout(services::spider_runtime::search(&app, &site, &spider, &kw)).await
             } else {
-                cms::search(&site, &kw).await
+                with_timeout(cms::search(&site, &kw)).await
             };
-            Some((site.name.clone(), part))
+            part.map(|p| (name, p))
         }
     }))
     .buffer_unordered(FETCH_CONCURRENCY)

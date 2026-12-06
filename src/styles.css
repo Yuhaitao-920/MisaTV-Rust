@@ -193,7 +193,9 @@ input { outline: none; }
   font-family: var(--font-title);
   font-size: 17px; font-weight: 700;
   margin: 18px 2px 12px;
+  display: flex; align-items: center; gap: 10px;
 }
+.section-loading { font-family: var(--font-body); font-size: 11px; font-weight: 500; color: var(--accent); opacity: .85; }
 
 /* ---------- 玻璃底栏 ---------- */
 .navbar-wrap {
@@ -386,6 +388,10 @@ input { outline: none; }
 .site-manager__list { max-height: 52vh; overflow-y: auto; }
 .site-manager__list .list-row { border: 1px solid var(--divider); cursor: pointer; }
 .site-manager__list .list-row:hover { border-color: var(--accent); }
+.site-manager__list .list-row.is-selected { border-color: var(--accent); background: var(--accent-strong); }
+.site-manager__list .list-row.is-selected .list-row__title,
+.site-manager__list .list-row.is-selected .list-row__sub,
+.site-manager__list .list-row.is-selected .list-row__index { color: var(--accent); }
 .site-manager__list .list-row__index { color: var(--text-faint); font-size: 12px; min-width: 20px; }
 .site-manager__list .list-row__title { display: block; }
 .site-manager__list .list-row__sub { display: block; }

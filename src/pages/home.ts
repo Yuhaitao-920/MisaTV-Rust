@@ -5,8 +5,26 @@ export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: string[], loading = false): string {
+export interface HomeRenderState {
+  /** 当前选中的站点名；不传则回退到 siteNames[0]。 */
+  activeSiteName?: string;
+  /** 当前选中的分类 id；不传则高亮第一个分类。 */
+  activeCategoryId?: string | null;
+  loading?: boolean;
+}
+
+export function renderHome(
+  vods: Vod[],
+  categories: VodCategory[],
+  siteNames: string[],
+  state: HomeRenderState = {},
+): string {
   const chips = categories.length ? categories : [{ id: '', name: '全部' }];
+  const loading = state.loading ?? false;
+  // 高亮跟随实际选中的分类，而不是永远第一个。
+  const activeCat = state.activeCategoryId ?? chips[0]?.id ?? '';
+  const siteName = state.activeSiteName || siteNames[0] || '未导入站点';
+  const activeCatName = chips.find((c) => c.id === activeCat)?.name ?? chips[0]?.name ?? '推荐';
 
   return `
     <div class="page" id="page-home">
@@ -22,10 +40,10 @@ export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: st
       </div>
 
       <div class="site-row">
-        <button class="site-pill" data-action="site-manager" title="管理站点 / 导入订阅">
-          <span class="dot"></span>${siteNames[0] ? escapeHtml(siteNames[0]) : '未导入站点'}
+        <button class="site-pill" data-action="site-manager" title="切换站点 / 管理订阅">
+          <span class="dot"></span>${escapeHtml(siteName)}
         </button>
-        <button class="site-count" data-action="site-manager" title="管理站点 / 导入订阅">
+        <button class="site-count" data-action="site-manager" title="切换站点 / 管理订阅">
           ${siteNames.length} 个可用站点
         </button>
       </div>
@@ -33,14 +51,14 @@ export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: st
       <div class="chips">
         ${chips
           .map(
-            (c, i) =>
-              `<button class="chip ${i === 0 ? 'is-active' : ''}" data-category="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>`,
+            (c) =>
+              `<button class="chip ${c.id === activeCat ? 'is-active' : ''}" data-category="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>`,
           )
           .join('')}
         <button class="chip chip--filter" data-action="filter">${icons.filter} 筛选</button>
       </div>
 
-      <div class="section-title">${escapeHtml(chips[0]?.name ?? '推荐')}</div>
+      <div class="section-title">${escapeHtml(activeCatName)}${loading ? '<span class="section-loading">加载中…</span>' : ''}</div>
       <div class="poster-grid">
         ${vods
           .map(
@@ -57,8 +75,8 @@ export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: st
           .join('')}
       </div>
       ${
-        loading
-          ? `<div class="empty home-loading"><span class="home-loading__spinner"></span>正在并发加载 ${siteNames.length} 个站点，请稍候…</div>`
+        loading && !vods.length
+          ? `<div class="empty home-loading"><span class="home-loading__spinner"></span>正在加载站点，请稍候…</div>`
           : vods.length
             ? ''
             : '<div class="empty">尚未导入站源或暂无数据。请在「设置 → 订阅」中导入你自己的 TVBox JSON。</div>'
