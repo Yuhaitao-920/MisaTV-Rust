@@ -49,9 +49,3 @@ impl<R: Runtime> Spider<R> {
             .unwrap_or(0)
     }
 }
-
-impl From<tauri::plugin::Error> for Error {
-    fn from(e: tauri::plugin::Error) -> Self {
-        Error::Other(e.to_string())
-    }
-}
