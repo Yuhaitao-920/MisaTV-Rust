@@ -76,10 +76,21 @@ jobs:
       - name: Build APK
         run: npx tauri android build --apk --target aarch64 --ci
 
+      # Tauri 产出的是未签名 APK，这里用一次性调试密钥签名，方便直接安装验证。
+      - name: Sign APK
+        run: |
+          keytool -genkeypair -keystore debug.jks -storepass android -keypass android \
+            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
+            -validity 10000 -keyalg RSA >/dev/null
+          UNSIGNED=$(find src-tauri/gen/android -name '*-unsigned.apk' -type f | head -n 1)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks debug.jks --ks-pass pass:android --key-pass pass:android \
+            --out MisaTV-Rust-arm64.apk "$UNSIGNED"
+
       - name: Locate APK
         id: apk
         run: |
-          APK=$(find src-tauri/gen/android -name '*.apk' -type f | head -n 1)
+          APK=$(find . -name 'MisaTV-Rust-arm64.apk' -type f | head -n 1)
           echo "path=$APK" >> $GITHUB_OUTPUT
           test -n "$APK"
 
