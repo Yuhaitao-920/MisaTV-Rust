@@ -73,6 +73,34 @@ jobs:
             src-tauri/gen/android/app/build.gradle.kts
           grep -n 'isMinifyEnabled' src-tauri/gen/android/app/build.gradle.kts
 
+      # 加固壳解密出的真实蜘蛛运行在宿主 ClassLoader 链上，会直接引用 TVBox 宿主库。
+      # 这些类宿主代码自身不引用，只被外部 dex 链接，必须打进主 app 的 dex，
+      # 否则 homeContent 抛 NoClassDefFoundError: Lokhttp3/Request$Builder。
+      # OkHttp 固定 3.12.x：壳按 3.x API 编译（RequestBody.create 等），4.x 会 NoSuchMethodError。
+      - name: Inject TVBox host libraries
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'src-tauri/gen/android/app/build.gradle.kts'
+          s = open(p, encoding='utf-8').read()
+          libs = [
+              'com.squareup.okhttp3:okhttp:3.12.13',   # 传递 okio 1.17.x
+              'com.google.code.gson:gson:2.10.1',
+              'org.jsoup:jsoup:1.16.1',
+              'com.alibaba:fastjson:1.2.83',
+          ]
+          lines = ['    implementation("%s")' % x for x in libs]
+          block = ('    // TVBox 加固壳宿主库：外部 dex 反射链接，必须打进主 dex\n'
+                   + '\n'.join(lines) + '\n')
+          m = re.search(r'^dependencies\s*\{', s, re.M)
+          if not m:
+              raise SystemExit('dependencies block not found in ' + p)
+          s = s[:m.end()] + '\n' + block + s[m.end():]
+          open(p, 'w', encoding='utf-8').write(s)
+          print('injected host libraries into', p)
+          PY
+          grep -n 'okhttp\|gson\|jsoup\|fastjson' src-tauri/gen/android/app/build.gradle.kts
+
       - name: Build APK
         run: npx tauri android build --apk --target aarch64 --ci
 

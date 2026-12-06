@@ -35,7 +35,8 @@ kotlin {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.annotation:annotation:1.7.1")
-    // catvod Spider stub 的 safeDns() 引用 okhttp3.Dns
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // 加固壳解密出的真实蜘蛛引用 okhttp3，版本必须与 TVBox 宿主一致（3.12.x）；
+    // 4.x 改了 RequestBody.create 等签名，会 NoSuchMethodError。主 app 也会注入同一版本。
+    implementation("com.squareup.okhttp3:okhttp:3.12.13")
     implementation(project(":tauri-android"))
 }
