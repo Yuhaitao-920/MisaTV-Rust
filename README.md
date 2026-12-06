@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**六个阶段功能已全部落地，每阶段均由 CI 产出已签名 APK。** 涵盖：Tauri 2 + Rust 骨架、六 Tab 界面与深浅色主题、订阅导入（JSON/XML）、CMS 列表与聚合搜索、详情/选集、收藏/历史/搜索历史/备份、设置持久化、libmpv 播放（弹幕/字幕/音轨/手势/进度记忆/自动连播）、本机中继（UA/Referer/Cookie、m3u8 改写、去广告）、网盘扫码、WebDAV、BT 磁力解析、JS/Python/JAR/Node 蜘蛛运行时框架、加固壳加载契约、Syncplay 房间与 XMLTV EPG 解析。
+**六个阶段功能已全部落地，每阶段均由 CI 产出已签名 APK。** 涵盖：Tauri 2 + Rust 骨架、六 Tab 界面与深浅色主题、订阅导入（JSON/XML）、CMS 列表与聚合搜索、详情/选集、收藏/历史/搜索历史/备份、设置持久化、libmpv 播放（弹幕/字幕/音轨/手势/进度记忆/自动连播）、本机中继（UA/Referer/Cookie、m3u8 改写、去广告）、网盘扫码登录（阿里云盘应用内真扫码 + 8 家服务商 Cookie 导入 + 夸克/UC 免转存取链）、WebDAV、BT 磁力解析、JS/Python/JAR/Node 蜘蛛运行时框架、加固壳加载契约、Syncplay 房间与 XMLTV EPG 解析。
 
 需真机验证或使用者自备资源的部分见 [迁移计划](docs/MIGRATION_PLAN.md) 的「完成度说明」：libmpv 真机播放、外部脚本引擎与加固壳 JAR、网盘/WebDAV 凭据等。本项目不内置任何影视源、脚本引擎或第三方服务。
 
