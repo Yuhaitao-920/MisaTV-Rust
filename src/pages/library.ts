@@ -1,1 +1,76 @@
-aW1wb3J0IHsgaWNvbnMgfSBmcm9tICcuLi9jb21wb25lbnRzL2ljb25zJzsKaW1wb3J0IHsgY2xlYXJIaXN0b3J5LCB0eXBlIEFwcFN0YXRlIH0gZnJvbSAnLi4vYXBpJzsKaW1wb3J0IHsgZXNjYXBlSHRtbCB9IGZyb20gJy4vaG9tZSc7CmltcG9ydCB7IHN0b3JlIH0gZnJvbSAnLi4vc3RvcmUnOwoKZXhwb3J0IHR5cGUgTGlicmFyeVRhYiA9ICdoaXN0b3J5JyB8ICdmYXZvcml0ZXMnOwoKZXhwb3J0IGZ1bmN0aW9uIHJlbmRlckxpYnJhcnkoc3RhdGU6IEFwcFN0YXRlIHwgbnVsbCwgdGFiOiBMaWJyYXJ5VGFiID0gJ2hpc3RvcnknKTogc3RyaW5nIHsKICBjb25zdCBpdGVtcyA9CiAgICB0YWIgPT09ICdoaXN0b3J5JwogICAgICA/IChzdGF0ZT8uaGlzdG9yeSA/PyBbXSkubWFwKChoKSA9PiAoewogICAgICAgICAgaWQ6IGguaWQsCiAgICAgICAgICB0aXRsZTogaC50aXRsZSwKICAgICAgICAgIGNvdmVyOiBoLmNvdmVyLAogICAgICAgICAgc3ViOiBg6KeC55yL6IezICR7Zm9ybWF0VGltZShoLnByb2dyZXNzKX1gLAogICAgICAgIH0pKQogICAgICA6IChzdGF0ZT8uZmF2b3JpdGVzID8/IFtdKS5tYXAoKGYpID0+ICh7CiAgICAgICAgICBpZDogZi5pZCwKICAgICAgICAgIHRpdGxlOiBmLnRpdGxlLAogICAgICAgICAgY292ZXI6IGYuY292ZXIsCiAgICAgICAgICBzdWI6ICflt7LmlLbol48nLAogICAgICAgIH0pKTsKCiAgcmV0dXJuIGAKICAgIDxkaXYgY2xhc3M9InBhZ2UiIGlkPSJwYWdlLWxpYnJhcnkiPgogICAgICA8ZGl2IGNsYXNzPSJ0b3BiYXIiPjxkaXYgY2xhc3M9InRvcGJhcl9fYnJhbmQiPui/veeJhzwvZGl2PjwvZGl2PgogICAgICA8ZGl2IGNsYXNzPSJjaGlwcyI+CiAgICAgICAgPGJ1dHRvbiBjbGFzcz0iY2hpcCAke3RhYiA9PT0gJ2hpc3RvcnknID8gJ2lzLWFjdGl2ZScgOiAnJ30iIGRhdGEtbGliPSJoaXN0b3J5Ij7op4LnnIvljoblj7I8L2J1dHRvbj4KICAgICAgICA8YnV0dG9uIGNsYXNzPSJjaGlwICR7dGFiID09PSAnZmF2b3JpdGVzJyA/ICdpcy1hY3RpdmUnIDogJyd9IiBkYXRhLWxpYj0iZmF2b3JpdGVzIj7miJHnmoTmlLbol488L2J1dHRvbj4KICAgICAgPC9kaXY+CiAgICAgICR7CiAgICAgICAgaXRlbXMubGVuZ3RoCiAgICAgICAgICA/IGl0ZW1zCiAgICAgICAgICAgICAgLm1hcCgKICAgICAgICAgICAgICAgIChpdGVtKSA9PiBgCiAgICAgICAgICAgICAgICA8YnV0dG9uIGNsYXNzPSJsaXN0LXJvdyIgZGF0YS1vcGVuPSIke2VzY2FwZUh0bWwoaXRlbS5pZCl9IiBkYXRhLXRpdGxlPSIke2VzY2FwZUh0bWwoaXRlbS50aXRsZSl9IiBzdHlsZT0id2lkdGg6MTAwJTt0ZXh0LWFsaWduOmxlZnQiPgogICAgICAgICAgICAgICAgICAke2l0ZW0uY292ZXIgPyBgPGltZyBjbGFzcz0ibGlzdC1yb3dfX3RodW1iIiBzcmM9IiR7ZXNjYXBlSHRtbChpdGVtLmNvdmVyKX0iIGFsdD0iIj5gIDogJzxkaXYgY2xhc3M9Imxpc3Qtcm93X190aHVtYiI+PC9kaXY+J30KICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzcz0ibGlzdC1yb3dfX2JvZHkiPgogICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3M9Imxpc3Qtcm93X190aXRsZSI+JHtlc2NhcGVIdG1sKGl0ZW0udGl0bGUpfTwvZGl2PgogICAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3M9Imxpc3Qtcm93X19zdWIiPiR7ZXNjYXBlSHRtbChpdGVtLnN1Yil9PC9kaXY+CiAgICAgICAgICAgICAgICAgIDwvZGl2PgogICAgICAgICAgICAgICAgICAke2ljb25zLnBsYXl9CiAgICAgICAgICAgICAgICA8L2J1dHRvbj5gLAogICAgICAgICAgICAgICkKICAgICAgICAgICAgICAuam9pbignJykKICAgICAgICAgIDogYDxkaXYgY2xhc3M9ImVtcHR5Ij4ke3RhYiA9PT0gJ2hpc3RvcnknID8gJ+aaguaXoOingueci+iusOW9lScgOiAn5pqC5peg5pS26JePJ308L2Rpdj5gCiAgICAgIH0KICAgICAgJHt0YWIgPT09ICdoaXN0b3J5JyAmJiBpdGVtcy5sZW5ndGggPyAnPGJ1dHRvbiBjbGFzcz0iYnRuLWdob3N0IiBkYXRhLWNsZWFyLWhpc3Rvcnkgc3R5bGU9Im1hcmdpbi10b3A6MTJweCI+5riF56m65Y6G5Y+yPC9idXR0b24+JyA6ICcnfQogICAgPC9kaXY+YDsKfQoKZnVuY3Rpb24gZm9ybWF0VGltZShzZWNvbmRzOiBudW1iZXIpIHsKICBjb25zdCBzID0gTWF0aC5tYXgoMCwgTWF0aC5mbG9vcihzZWNvbmRzKSk7CiAgcmV0dXJuIGAke1N0cmluZyhNYXRoLmZsb29yKHMgLyA2MCkpLnBhZFN0YXJ0KDIsICcwJyl9OiR7U3RyaW5nKHMgJSA2MCkucGFkU3RhcnQoMiwgJzAnKX1gOwp9CgpleHBvcnQgZnVuY3Rpb24gYmluZExpYnJhcnkoCiAgcm9vdDogSFRNTEVsZW1lbnQsCiAgaGFuZGxlcnM6IHsKICAgIG9uVGFiOiAodGFiOiBMaWJyYXJ5VGFiKSA9PiB2b2lkOwogICAgb25PcGVuOiAoaWQ6IHN0cmluZywgdGl0bGU6IHN0cmluZykgPT4gdm9pZDsKICAgIG9uQ2xlYXJlZDogKCkgPT4gdm9pZDsKICB9LAopIHsKICByb290LnF1ZXJ5U2VsZWN0b3JBbGw8SFRNTEJ1dHRvbkVsZW1lbnQ+KCdbZGF0YS1saWJdJykuZm9yRWFjaCgoYnRuKSA9PiB7CiAgICBidG4uYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLCAoKSA9PiBoYW5kbGVycy5vblRhYihidG4uZGF0YXNldC5saWIgYXMgTGlicmFyeVRhYikpOwogIH0pOwogIHJvb3QucXVlcnlTZWxlY3RvckFsbDxIVE1MQnV0dG9uRWxlbWVudD4oJ1tkYXRhLXRpdGxlXScpLmZvckVhY2goKGJ0bikgPT4gewogICAgYnRuLmFkZEV2ZW50TGlzdGVuZXIoJ2NsaWNrJywgKCkgPT4gaGFuZGxlcnMub25PcGVuKGJ0bi5kYXRhc2V0Lm9wZW4gPz8gJycsIGJ0bi5kYXRhc2V0LnRpdGxlID8/ICcnKSk7CiAgfSk7CiAgcm9vdC5xdWVyeVNlbGVjdG9yKCdbZGF0YS1jbGVhci1oaXN0b3J5XScpPy5hZGRFdmVudExpc3RlbmVyKCdjbGljaycsIGFzeW5jICgpID0+IHsKICAgIGF3YWl0IGNsZWFySGlzdG9yeSgpOwogICAgYXdhaXQgc3RvcmUuaW5pdCgpOwogICAgaGFuZGxlcnMub25DbGVhcmVkKCk7CiAgfSk7Cn0K
+import { icons } from '../components/icons';
+import { clearHistory, type AppState } from '../api';
+import { escapeHtml } from './home';
+import { store } from '../store';
+
+export type LibraryTab = 'history' | 'favorites';
+
+export function renderLibrary(state: AppState | null, tab: LibraryTab = 'history'): string {
+  const items =
+    tab === 'history'
+      ? (state?.history ?? []).map((h) => ({
+          id: h.id,
+          title: h.title,
+          cover: h.cover,
+          sub: `观看至 ${formatTime(h.progress)}`,
+        }))
+      : (state?.favorites ?? []).map((f) => ({
+          id: f.id,
+          title: f.title,
+          cover: f.cover,
+          sub: '已收藏',
+        }));
+
+  return `
+    <div class="page" id="page-library">
+      <div class="topbar"><div class="topbar__brand">追片</div></div>
+      <div class="chips">
+        <button class="chip ${tab === 'history' ? 'is-active' : ''}" data-lib="history">观看历史</button>
+        <button class="chip ${tab === 'favorites' ? 'is-active' : ''}" data-lib="favorites">我的收藏</button>
+      </div>
+      ${
+        items.length
+          ? items
+              .map(
+                (item) => `
+                <button class="list-row" data-open="${escapeHtml(item.id)}" data-title="${escapeHtml(item.title)}" style="width:100%;text-align:left">
+                  ${item.cover ? `<img class="list-row__thumb" src="${escapeHtml(item.cover)}" alt="">` : '<div class="list-row__thumb"></div>'}
+                  <div class="list-row__body">
+                    <div class="list-row__title">${escapeHtml(item.title)}</div>
+                    <div class="list-row__sub">${escapeHtml(item.sub)}</div>
+                  </div>
+                  ${icons.play}
+                </button>`,
+              )
+              .join('')
+          : `<div class="empty">${tab === 'history' ? '暂无观看记录' : '暂无收藏'}</div>`
+      }
+      ${tab === 'history' && items.length ? '<button class="btn-ghost" data-clear-history style="margin-top:12px">清空历史</button>' : ''}
+    </div>`;
+}
+
+function formatTime(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function bindLibrary(
+  root: HTMLElement,
+  handlers: {
+    onTab: (tab: LibraryTab) => void;
+    onOpen: (id: string, title: string) => void;
+    onCleared: () => void;
+  },
+) {
+  root.querySelectorAll<HTMLButtonElement>('[data-lib]').forEach((btn) => {
+    btn.addEventListener('click', () => handlers.onTab(btn.dataset.lib as LibraryTab));
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-title]').forEach((btn) => {
+    btn.addEventListener('click', () => handlers.onOpen(btn.dataset.open ?? '', btn.dataset.title ?? ''));
+  });
+  root.querySelector('[data-clear-history]')?.addEventListener('click', async () => {
+    await clearHistory();
+    await store.init();
+    handlers.onCleared();
+  });
+}

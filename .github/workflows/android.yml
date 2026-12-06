@@ -65,6 +65,14 @@ jobs:
       - name: Init Tauri Android project
         run: npx tauri android init --ci
 
+      # libmpv AAR 带有 kotlinx.serialization / coroutines 依赖，R8 在部分
+      # Gradle 版本上会误判缺失类。关闭 release 混淆，优先保证出包可用。
+      - name: Disable R8 minify
+        run: |
+          sed -i 's/isMinifyEnabled = true/isMinifyEnabled = false/' \
+            src-tauri/gen/android/app/build.gradle.kts
+          grep -n 'isMinifyEnabled' src-tauri/gen/android/app/build.gradle.kts
+
       - name: Build APK
         run: npx tauri android build --apk --target aarch64 --ci
 

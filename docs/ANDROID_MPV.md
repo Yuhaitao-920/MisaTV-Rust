@@ -43,3 +43,4 @@ src-tauri/plugins/mpv/android/libs/libmpv-android-release.aar
 - 倍速 / 音量 / 进度属性尚未观察并回推前端 UI。
 - 全屏、手势、弹幕叠加、多音轨、画面比例等尚未实现。
 - `mediacodec_embed` 与 `gpu` 两种 VO 的实际表现需在真机验证；当前默认 `gpu`。
+- AAR 的 `PlayerUtilsKt` 引用 `kotlinx.serialization`，插件 Gradle 必须额外引入 `kotlinx-serialization-json` 并加 keep 规则，否则 release 构建会被 R8 判为缺失类。

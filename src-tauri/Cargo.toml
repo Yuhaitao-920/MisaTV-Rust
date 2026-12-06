@@ -1,1 +1,26 @@
-W3BhY2thZ2VdCm5hbWUgPSAibWlzYXR2LXJ1c3QiCnZlcnNpb24gPSAiMC4xLjAiCmRlc2NyaXB0aW9uID0gIlJ1c3QgKyBUYXVyaSAyICsgbGlibXB2IGNsaWVudCwgcG9ydGVkIGZyb20geWFnYW1pLWh1ZS9NaXNhVFYiCmF1dGhvcnMgPSBbIll1aGFpdGFvLTkyMCJdCmVkaXRpb24gPSAiMjAyMSIKcnVzdC12ZXJzaW9uID0gIjEuNzcuMiIKZGVmYXVsdC1ydW4gPSAibWlzYXR2LXJ1c3QiCgpbbGliXQpuYW1lID0gIm1pc2F0dl9ydXN0X2xpYiIKY3JhdGUtdHlwZSA9IFsic3RhdGljbGliIiwgImNkeWxpYiIsICJybGliIl0KCltidWlsZC1kZXBlbmRlbmNpZXNdCnRhdXJpLWJ1aWxkID0geyB2ZXJzaW9uID0gIjIiLCBmZWF0dXJlcyA9IFtdIH0KCltkZXBlbmRlbmNpZXNdCnRhdXJpID0geyB2ZXJzaW9uID0gIjIiLCBmZWF0dXJlcyA9IFtdIH0Kc2VyZGUgPSB7IHZlcnNpb24gPSAiMSIsIGZlYXR1cmVzID0gWyJkZXJpdmUiXSB9CnNlcmRlX2pzb24gPSAiMSIKdGF1cmktcGx1Z2luLW1wdiA9IHsgcGF0aCA9ICJwbHVnaW5zL21wdiIgfQp0YXVyaS1wbHVnaW4tb3BlbmVyID0gIjIiCnJlcXdlc3QgPSB7IHZlcnNpb24gPSAiMC4xMiIsIGRlZmF1bHQtZmVhdHVyZXMgPSBmYWxzZSwgZmVhdHVyZXMgPSBbImpzb24iLCAicnVzdGxzLXRscyIsICJnemlwIiwgInN0cmVhbSIsICJibG9ja2luZyJdIH0KdGlueV9odHRwID0gIjAuMTIiCnRva2lvID0geyB2ZXJzaW9uID0gIjEiLCBmZWF0dXJlcyA9IFsibWFjcm9zIiwgInJ0LW11bHRpLXRocmVhZCIsICJ0aW1lIl0gfQpmdXR1cmVzID0gIjAuMyIK
+[package]
+name = "misatv-rust"
+version = "0.1.0"
+description = "Rust + Tauri 2 + libmpv client, ported from yagami-hue/MisaTV"
+authors = ["Yuhaitao-920"]
+edition = "2021"
+rust-version = "1.77.2"
+default-run = "misatv-rust"
+
+[lib]
+name = "misatv_rust_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-mpv = { path = "plugins/mpv" }
+tauri-plugin-opener = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "stream", "blocking"] }
+tiny_http = "0.12"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+futures = "0.3"

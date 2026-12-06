@@ -1,1 +1,68 @@
-Y29uc3QgZ3JvdXBzID0gWwogIHsKICAgIHRpdGxlOiAn6K6i6ZiFJywKICAgIGl0ZW1zOiBbCiAgICAgIHsgbGFiZWw6ICflr7zlhaUgVFZCb3ggSlNPTiAvIOacrOWcsOWMhScsIHZhbHVlOiAnJyB9LAogICAgICB7IGxhYmVsOiAn56uZ54K55L2T5qOAJywgdmFsdWU6ICcnIH0sCiAgICAgIHsgbGFiZWw6ICflopPnopHkuI7mnKzlnLDmlrDlop7mupAnLCB2YWx1ZTogJycgfSwKICAgIF0sCiAgfSwKICB7CiAgICB0aXRsZTogJ+WkluingicsCiAgICBpdGVtczogWwogICAgICB7IGxhYmVsOiAn5Li76aKYJywgdmFsdWU6ICfmt7HoibInIH0sCiAgICAgIHsgbGFiZWw6ICfkuLvpopjoibInLCB2YWx1ZTogJ+a1hee7vycgfSwKICAgICAgeyBsYWJlbDogJ+ayiea1uOinguW9seaooeW8jycsIHZhbHVlOiAn5YWz6ZetJyB9LAogICAgXSwKICB9LAogIHsKICAgIHRpdGxlOiAn5pKt5pS+JywKICAgIGl0ZW1zOiBbCiAgICAgIHsgbGFiZWw6ICfmkq3mlL7lmagnLCB2YWx1ZTogJ2xpYm1wdicgfSwKICAgICAgeyBsYWJlbDogJ+i/m+W6puiusOW/hicsIHZhbHVlOiAn5byA5ZCvJyB9LAogICAgICB7IGxhYmVsOiAn6Ieq5Yqo6L+e5pKtJywgdmFsdWU6ICflvIDlkK8nIH0sCiAgICAgIHsgbGFiZWw6ICflgI3pgJ8gLyDnlLvpnaLmr5TkvosnLCB2YWx1ZTogJycgfSwKICAgIF0sCiAgfSwKICB7CiAgICB0aXRsZTogJ+aVsOaNricsCiAgICBpdGVtczogWwogICAgICB7IGxhYmVsOiAn5aSH5Lu95a+85Ye6JywgdmFsdWU6ICcnIH0sCiAgICAgIHsgbGFiZWw6ICflpIfku73lr7zlhaUnLCB2YWx1ZTogJycgfSwKICAgICAgeyBsYWJlbDogJ+WFs+S6juS4juWFjei0o+WjsOaYjicsIHZhbHVlOiAnJyB9LAogICAgXSwKICB9LApdOwoKZXhwb3J0IGZ1bmN0aW9uIHJlbmRlclNldHRpbmdzKG9uSW1wb3J0PzogKCkgPT4gdm9pZCk6IHN0cmluZyB7CiAgcmV0dXJuIGAKICAgIDxkaXYgY2xhc3M9InBhZ2UiIGlkPSJwYWdlLXNldHRpbmdzIj4KICAgICAgPGRpdiBjbGFzcz0idG9wYmFyIj48ZGl2IGNsYXNzPSJ0b3BiYXJfX2JyYW5kIj7orr7nva48L2Rpdj48L2Rpdj4KICAgICAgJHtncm91cHMKICAgICAgICAubWFwKAogICAgICAgICAgKGcpID0+IGAKICAgICAgICAgIDxkaXYgY2xhc3M9InBhbmVsIHNldHRpbmctZ3JvdXAiPgogICAgICAgICAgICA8ZGl2IGNsYXNzPSJwYW5lbF9fdGl0bGUiPiR7Zy50aXRsZX08L2Rpdj4KICAgICAgICAgICAgJHtnLml0ZW1zCiAgICAgICAgICAgICAgLm1hcCgKICAgICAgICAgICAgICAgIChpKSA9PiBgCiAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzPSJzZXR0aW5nLWl0ZW0iICR7Zy50aXRsZSA9PT0gJ+iuoumYhScgJiYgaS5sYWJlbC5zdGFydHNXaXRoKCflr7zlhaUnKSA/ICdkYXRhLWltcG9ydCcgOiAnJ30gJHtpLmxhYmVsID09PSAn5Li76aKYJyA/ICdkYXRhLXRoZW1lLXRvZ2dsZScgOiAnJ30+CiAgICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzPSJzZXR0aW5nLWl0ZW1fX2xhYmVsIj4ke2kubGFiZWx9PC9zcGFuPgogICAgICAgICAgICAgICAgICAke2kudmFsdWUgPyBgPHNwYW4gY2xhc3M9InNldHRpbmctaXRlbV9fdmFsdWUiPiR7aS52YWx1ZX08L3NwYW4+YCA6ICcnfQogICAgICAgICAgICAgICAgPC9kaXY+YCwKICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgLmpvaW4oJycpfQogICAgICAgICAgPC9kaXY+YCwKICAgICAgICApCiAgICAgICAgLmpvaW4oJycpfQogICAgICA8ZGl2IGNsYXNzPSJlbXB0eSI+5b2T5YmN5Li66K6+572u6aG16aqo5p6277yM5YiG57uE5LiO6aG65bqP5a+56b2Q5LiK5ri477yb5YW35L2T6aG55bCG5Zyo6Zi25q61IDMg5o6l5YWl5oyB5LmF5YyW44CCPC9kaXY+CiAgICA8L2Rpdj5gOwp9CgpleHBvcnQgZnVuY3Rpb24gYmluZFNldHRpbmdzKAogIHJvb3Q6IEhUTUxFbGVtZW50LAogIGhhbmRsZXJzOiB7IG9uSW1wb3J0PzogKCkgPT4gdm9pZDsgb25UaGVtZT86ICgpID0+IHZvaWQgfSA9IHt9LAopIHsKICByb290LnF1ZXJ5U2VsZWN0b3IoJ1tkYXRhLWltcG9ydF0nKT8uYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLCAoKSA9PiBoYW5kbGVycy5vbkltcG9ydD8uKCkpOwogIHJvb3QucXVlcnlTZWxlY3RvcignW2RhdGEtdGhlbWUtdG9nZ2xlXScpPy5hZGRFdmVudExpc3RlbmVyKCdjbGljaycsICgpID0+IGhhbmRsZXJzLm9uVGhlbWU/LigpKTsKfQo=
+const groups = [
+  {
+    title: '订阅',
+    items: [
+      { label: '导入 TVBox JSON / 本地包', value: '' },
+      { label: '站点体检', value: '' },
+      { label: '墓碑与本地新增源', value: '' },
+    ],
+  },
+  {
+    title: '外观',
+    items: [
+      { label: '主题', value: '深色' },
+      { label: '主题色', value: '浅绿' },
+      { label: '沉浸观影模式', value: '关闭' },
+    ],
+  },
+  {
+    title: '播放',
+    items: [
+      { label: '播放器', value: 'libmpv' },
+      { label: '进度记忆', value: '开启' },
+      { label: '自动连播', value: '开启' },
+      { label: '倍速 / 画面比例', value: '' },
+    ],
+  },
+  {
+    title: '数据',
+    items: [
+      { label: '备份导出', value: '' },
+      { label: '备份导入', value: '' },
+      { label: '关于与免责声明', value: '' },
+    ],
+  },
+];
+
+export function renderSettings(onImport?: () => void): string {
+  return `
+    <div class="page" id="page-settings">
+      <div class="topbar"><div class="topbar__brand">设置</div></div>
+      ${groups
+        .map(
+          (g) => `
+          <div class="panel setting-group">
+            <div class="panel__title">${g.title}</div>
+            ${g.items
+              .map(
+                (i) => `
+                <div class="setting-item" ${g.title === '订阅' && i.label.startsWith('导入') ? 'data-import' : ''} ${i.label === '主题' ? 'data-theme-toggle' : ''}>
+                  <span class="setting-item__label">${i.label}</span>
+                  ${i.value ? `<span class="setting-item__value">${i.value}</span>` : ''}
+                </div>`,
+              )
+              .join('')}
+          </div>`,
+        )
+        .join('')}
+      <div class="empty">当前为设置页骨架，分组与顺序对齐上游；具体项将在阶段 3 接入持久化。</div>
+    </div>`;
+}
+
+export function bindSettings(
+  root: HTMLElement,
+  handlers: { onImport?: () => void; onTheme?: () => void } = {},
+) {
+  root.querySelector('[data-import]')?.addEventListener('click', () => handlers.onImport?.());
+  root.querySelector('[data-theme-toggle]')?.addEventListener('click', () => handlers.onTheme?.());
+}

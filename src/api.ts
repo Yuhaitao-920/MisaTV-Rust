@@ -1,1 +1,156 @@
-aW1wb3J0IHsgaW52b2tlIH0gZnJvbSAnQHRhdXJpLWFwcHMvYXBpL2NvcmUnOwoKZXhwb3J0IGludGVyZmFjZSBTaXRlQ29uZmlnIHsKICBrZXk6IHN0cmluZzsKICBuYW1lOiBzdHJpbmc7CiAgYXBpOiBzdHJpbmc7CiAgc2VhcmNoYWJsZTogYm9vbGVhbjsKICBlbmFibGVkOiBib29sZWFuOwogIGZpbHRlcmFibGU6IGJvb2xlYW47Cn0KCmV4cG9ydCBpbnRlcmZhY2UgVm9kIHsKICBpZDogc3RyaW5nOwogIG5hbWU6IHN0cmluZzsKICBjb3Zlcj86IHN0cmluZyB8IG51bGw7CiAgcmVtYXJrcz86IHN0cmluZyB8IG51bGw7CiAgeWVhcj86IHN0cmluZyB8IG51bGw7CiAgYXJlYT86IHN0cmluZyB8IG51bGw7CiAgYWN0b3I/OiBzdHJpbmcgfCBudWxsOwogIGRpcmVjdG9yPzogc3RyaW5nIHwgbnVsbDsKICBjb250ZW50Pzogc3RyaW5nIHwgbnVsbDsKICBwbGF5RnJvbT86IHN0cmluZyB8IG51bGw7CiAgcGxheVVybD86IHN0cmluZyB8IG51bGw7CiAgdHlwZUlkPzogc3RyaW5nIHwgbnVsbDsKICB0eXBlTmFtZT86IHN0cmluZyB8IG51bGw7CiAgc291cmNlPzogc3RyaW5nIHwgbnVsbDsKfQoKZXhwb3J0IGludGVyZmFjZSBWb2RDYXRlZ29yeSB7CiAgaWQ6IHN0cmluZzsKICBuYW1lOiBzdHJpbmc7Cn0KCmV4cG9ydCBpbnRlcmZhY2UgVm9kTGlzdCB7CiAgbGlzdDogVm9kW107CiAgY2F0ZWdvcmllczogVm9kQ2F0ZWdvcnlbXTsKICBwYWdlOiBudW1iZXI7CiAgcGFnZUNvdW50OiBudW1iZXI7Cn0KCmV4cG9ydCBpbnRlcmZhY2UgQXBwU3RhdGUgewogIGV1bGFBY2NlcHRlZDogYm9vbGVhbjsKICB0aGVtZTogJ2xpZ2h0JyB8ICdkYXJrJyB8ICdzeXN0ZW0nOwogIHNlZWQ6IHN0cmluZzsKICBzaXRlczogc3RyaW5nW107CiAgc2l0ZUNvbmZpZ3M/OiBTaXRlQ29uZmlnW107CiAgaGlzdG9yeTogQXJyYXk8eyBpZDogc3RyaW5nOyB0aXRsZTogc3RyaW5nOyBjb3Zlcj86IHN0cmluZzsgcHJvZ3Jlc3M6IG51bWJlciB9PjsKICBmYXZvcml0ZXM6IEFycmF5PHsgaWQ6IHN0cmluZzsgdGl0bGU6IHN0cmluZzsgY292ZXI/OiBzdHJpbmcgfT47Cn0KCmNvbnN0IGZhbGxiYWNrOiBBcHBTdGF0ZSA9IHsKICBldWxhQWNjZXB0ZWQ6IGZhbHNlLAogIHRoZW1lOiAnZGFyaycsCiAgc2VlZDogJyNhOGQ5OWInLAogIHNpdGVzOiBbXSwKICBoaXN0b3J5OiBbXSwKICBmYXZvcml0ZXM6IFtdLAp9OwoKLyoqIOa1j+iniOWZqOmihOiniOaXtiBUYXVyaSBJUEMg5LiN5a2Y5Zyo77yM6L+Z6YeM5YGa6Z2Z6buY6ZmN57qn77yM5pa55L6/5YWI55yL55WM6Z2i44CCICovCmV4cG9ydCBhc3luYyBmdW5jdGlvbiBnZXRTdGF0ZSgpOiBQcm9taXNlPEFwcFN0YXRlPiB7CiAgdHJ5IHsKICAgIHJldHVybiBhd2FpdCBpbnZva2U8QXBwU3RhdGU+KCdnZXRfc3RhdGUnKTsKICB9IGNhdGNoIHsKICAgIHJldHVybiB7IC4uLmZhbGxiYWNrLCBzaXRlczogWy4uLmZhbGxiYWNrLnNpdGVzXSwgaGlzdG9yeTogW10sIGZhdm9yaXRlczogW10gfTsKICB9Cn0KCmV4cG9ydCBhc3luYyBmdW5jdGlvbiBzZXRTdGF0ZShwYXRjaDogUGFydGlhbDxBcHBTdGF0ZT4pOiBQcm9taXNlPHZvaWQ+IHsKICB0cnkgewogICAgYXdhaXQgaW52b2tlKCdzZXRfc3RhdGUnLCB7IHBhdGNoIH0pOwogIH0gY2F0Y2ggewogICAgLy8g6aKE6KeI546v5aKD5b+955WlCiAgfQp9CgpleHBvcnQgYXN5bmMgZnVuY3Rpb24gYWNjZXB0RXVsYSgpOiBQcm9taXNlPHZvaWQ+IHsKICBhd2FpdCBzZXRTdGF0ZSh7IGV1bGFBY2NlcHRlZDogdHJ1ZSB9KTsKfQoKZXhwb3J0IGFzeW5jIGZ1bmN0aW9uIG9wZW5FeHRlcm5hbCh1cmw6IHN0cmluZyk6IFByb21pc2U8dm9pZD4gewogIHRyeSB7CiAgICBhd2FpdCBpbnZva2UoJ29wZW5fZXh0ZXJuYWwnLCB7IHVybCB9KTsKICB9IGNhdGNoIHsKICAgIHdpbmRvdy5vcGVuKHVybCwgJ19ibGFuaycpOwogIH0KfQoKZXhwb3J0IGFzeW5jIGZ1bmN0aW9uIGltcG9ydFN1YnNjcmlwdGlvbih0ZXh0OiBzdHJpbmcpOiBQcm9taXNlPG51bWJlcj4gewogIHJldHVybiBpbnZva2U8bnVtYmVyPignaW1wb3J0X3N1YnNjcmlwdGlvbicsIHsgdGV4dCB9KTsKfQoKZXhwb3J0IGFzeW5jIGZ1bmN0aW9uIGxpc3RTaXRlcygpOiBQcm9taXNlPFNpdGVDb25maWdbXT4gewogIHJldHVybiBpbnZva2U8U2l0ZUNvbmZpZ1tdPignbGlzdF9zaXRlcycpOwp9CgpleHBvcnQgYXN5bmMgZnVuY3Rpb24gZmV0Y2hIb21lKAogIHNpdGVLZXk/OiBzdHJpbmcgfCBudWxsLAogIHR5cGVJZD86IHN0cmluZyB8IG51bGwsCiAgcGFnZT86IG51bWJlciB8IG51bGwsCik6IFByb21pc2U8Vm9kTGlzdD4gewogIHJldHVybiBpbnZva2U8Vm9kTGlzdD4oJ2ZldGNoX2hvbWUnLCB7CiAgICBzaXRlS2V5OiBzaXRlS2V5ID8/IG51bGwsCiAgICB0eXBlSWQ6IHR5cGVJZCA/PyBudWxsLAogICAgcGFnZTogcGFnZSA/PyBudWxsLAogIH0pOwp9CgpleHBvcnQgYXN5bmMgZnVuY3Rpb24gc2VhcmNoVm9kcyhrZXl3b3JkOiBzdHJpbmcpOiBQcm9taXNlPFZvZFtdPiB7CiAgcmV0dXJuIGludm9rZTxWb2RbXT4oJ3NlYXJjaF92b2RzJywgeyBrZXl3b3JkIH0pOwp9CgpleHBvcnQgYXN5bmMgZnVuY3Rpb24gdG9nZ2xlRmF2b3JpdGUodm9kOiBWb2QpOiBQcm9taXNlPGJvb2xlYW4+IHsKICByZXR1cm4gaW52b2tlPGJvb2xlYW4+KCd0b2dnbGVfZmF2b3JpdGUnLCB7IHZvZCB9KTsKfQoKZXhwb3J0IGFzeW5jIGZ1bmN0aW9uIHJlY29yZEhpc3Rvcnkodm9kOiBWb2QsIHByb2dyZXNzID0gMCk6IFByb21pc2U8dm9pZD4gewogIGF3YWl0IGludm9rZSgncmVjb3JkX2hpc3RvcnknLCB7IHZvZCwgcHJvZ3Jlc3MgfSk7Cn0KCmV4cG9ydCBhc3luYyBmdW5jdGlvbiBjbGVhckhpc3RvcnkoKTogUHJvbWlzZTx2b2lkPiB7CiAgYXdhaXQgaW52b2tlKCdjbGVhcl9oaXN0b3J5Jyk7Cn0KCmV4cG9ydCBpbnRlcmZhY2UgTXB2SGFuZGxlIHsKICBjcmVhdGUoKTogUHJvbWlzZTx2b2lkPjsKICBsb2FkRmlsZSh1cmw6IHN0cmluZywgaGVhZGVycz86IFJlY29yZDxzdHJpbmcsIHN0cmluZz4pOiBQcm9taXNlPHZvaWQ+OwogIHBsYXkoKTogUHJvbWlzZTx2b2lkPjsKICBwYXVzZSgpOiBQcm9taXNlPHZvaWQ+OwogIHNlZWsoc2Vjb25kczogbnVtYmVyKTogUHJvbWlzZTx2b2lkPjsKICBzZXRSYXRlKHJhdGU6IG51bWJlcik6IFByb21pc2U8dm9pZD47CiAgc2V0Vm9sdW1lKHZvbHVtZTogbnVtYmVyKTogUHJvbWlzZTx2b2lkPjsKICBkZXN0cm95KCk6IFByb21pc2U8dm9pZD47Cn0KCmV4cG9ydCBjb25zdCBtcHY6IE1wdkhhbmRsZSA9IHsKICBjcmVhdGU6ICgpID0+IGludm9rZSgncGx1Z2luOm1wdnxjcmVhdGUnKSwKICBsb2FkRmlsZTogKHVybCwgaGVhZGVycykgPT4gaW52b2tlKCdwbHVnaW46bXB2fGxvYWRfZmlsZScsIHsgdXJsLCBoZWFkZXJzOiBoZWFkZXJzID8/IHt9IH0pLAogIHBsYXk6ICgpID0+IGludm9rZSgncGx1Z2luOm1wdnxwbGF5JyksCiAgcGF1c2U6ICgpID0+IGludm9rZSgncGx1Z2luOm1wdnxwYXVzZScpLAogIHNlZWs6IChzZWNvbmRzKSA9PiBpbnZva2UoJ3BsdWdpbjptcHZ8c2VlaycsIHsgc2Vjb25kcyB9KSwKICBzZXRSYXRlOiAocmF0ZSkgPT4gaW52b2tlKCdwbHVnaW46bXB2fHNldF9yYXRlJywgeyByYXRlIH0pLAogIHNldFZvbHVtZTogKHZvbHVtZSkgPT4gaW52b2tlKCdwbHVnaW46bXB2fHNldF92b2x1bWUnLCB7IHZvbHVtZSB9KSwKICBkZXN0cm95OiAoKSA9PiBpbnZva2UoJ3BsdWdpbjptcHZ8ZGVzdHJveScpLAp9Owo=
+import { invoke } from '@tauri-apps/api/core';
+
+export interface SiteConfig {
+  key: string;
+  name: string;
+  api: string;
+  searchable: boolean;
+  enabled: boolean;
+  filterable: boolean;
+}
+
+export interface Vod {
+  id: string;
+  name: string;
+  cover?: string | null;
+  remarks?: string | null;
+  year?: string | null;
+  area?: string | null;
+  actor?: string | null;
+  director?: string | null;
+  content?: string | null;
+  playFrom?: string | null;
+  playUrl?: string | null;
+  typeId?: string | null;
+  typeName?: string | null;
+  source?: string | null;
+}
+
+export interface LiveChannel {
+  name: string;
+  url: string;
+  group?: string | null;
+}
+
+export interface VodCategory {
+  id: string;
+  name: string;
+}
+
+export interface VodList {
+  list: Vod[];
+  categories: VodCategory[];
+  page: number;
+  pageCount: number;
+}
+
+export interface AppState {
+  eulaAccepted: boolean;
+  theme: 'light' | 'dark' | 'system';
+  seed: string;
+  sites: string[];
+  siteConfigs?: SiteConfig[];
+  liveChannels?: LiveChannel[];
+  history: Array<{ id: string; title: string; cover?: string; progress: number }>;
+  favorites: Array<{ id: string; title: string; cover?: string }>;
+}
+
+const fallback: AppState = {
+  eulaAccepted: false,
+  theme: 'dark',
+  seed: '#a8d99b',
+  sites: [],
+  history: [],
+  favorites: [],
+};
+
+/** 浏览器预览时 Tauri IPC 不存在，这里做静默降级，方便先看界面。 */
+export async function getState(): Promise<AppState> {
+  try {
+    return await invoke<AppState>('get_state');
+  } catch {
+    return { ...fallback, sites: [...fallback.sites], history: [], favorites: [] };
+  }
+}
+
+export async function setState(patch: Partial<AppState>): Promise<void> {
+  try {
+    await invoke('set_state', { patch });
+  } catch {
+    // 预览环境忽略
+  }
+}
+
+export async function acceptEula(): Promise<void> {
+  await setState({ eulaAccepted: true });
+}
+
+export async function openExternal(url: string): Promise<void> {
+  try {
+    await invoke('open_external', { url });
+  } catch {
+    window.open(url, '_blank');
+  }
+}
+
+export async function importSubscription(text: string): Promise<number> {
+  return invoke<number>('import_subscription', { text });
+}
+
+export async function listSites(): Promise<SiteConfig[]> {
+  return invoke<SiteConfig[]>('list_sites');
+}
+
+export async function fetchHome(
+  siteKey?: string | null,
+  typeId?: string | null,
+  page?: number | null,
+): Promise<VodList> {
+  return invoke<VodList>('fetch_home', {
+    siteKey: siteKey ?? null,
+    typeId: typeId ?? null,
+    page: page ?? null,
+  });
+}
+
+export async function searchVods(keyword: string): Promise<Vod[]> {
+  return invoke<Vod[]>('search_vods', { keyword });
+}
+
+export async function importLive(text: string): Promise<number> {
+  return invoke<number>('import_live', { text });
+}
+
+export async function toggleFavorite(vod: Vod): Promise<boolean> {
+  return invoke<boolean>('toggle_favorite', { vod });
+}
+
+export async function recordHistory(vod: Vod, progress = 0): Promise<void> {
+  await invoke('record_history', { vod, progress });
+}
+
+export async function clearHistory(): Promise<void> {
+  await invoke('clear_history');
+}
+
+export interface MpvHandle {
+  create(): Promise<void>;
+  loadFile(url: string, headers?: Record<string, string>): Promise<void>;
+  play(): Promise<void>;
+  pause(): Promise<void>;
+  seek(seconds: number): Promise<void>;
+  setRate(rate: number): Promise<void>;
+  setVolume(volume: number): Promise<void>;
+  destroy(): Promise<void>;
+}
+
+export const mpv: MpvHandle = {
+  create: () => invoke('plugin:mpv|create'),
+  loadFile: (url, headers) => invoke('plugin:mpv|load_file', { url, headers: headers ?? {} }),
+  play: () => invoke('plugin:mpv|play'),
+  pause: () => invoke('plugin:mpv|pause'),
+  seek: (seconds) => invoke('plugin:mpv|seek', { seconds }),
+  setRate: (rate) => invoke('plugin:mpv|set_rate', { rate }),
+  setVolume: (volume) => invoke('plugin:mpv|set_volume', { volume }),
+  destroy: () => invoke('plugin:mpv|destroy'),
+};

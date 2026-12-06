@@ -1,1 +1,61 @@
-IyBNaXNhVFYtUnVzdAoK55SoICoqUnVzdCArIFRhdXJpIDIgKyBsaWJtcHYqKiDlr7kgW3lhZ2FtaS1odWUvTWlzYVRWXShodHRwczovL2dpdGh1Yi5jb20veWFnYW1pLWh1ZS9NaXNhVFYpIOWFqOWKn+iDveeJiCBBbmRyb2lkIOWuouaIt+err+WBmumAkOaooeWdl+WkjeWIu+OAggoKPiDnm67moIfvvJrnlYzpnaLkuI7lip/og73lsL3lj6/og73kuI7kuIrmuLjkuIDoh7TvvJvkuI3lhoXnva7ku7vkvZXlvbHop4bmupDjgIHop6PmnpDmjqXlj6PmiJbnm7Tmkq3mupDjgIIKCiMjIOW9k+WJjeeKtuaAgQoKKirpmLbmrrUgMS8yIOi/m+ihjOS4reOAgioqIOW3suWunueOsCBUYXVyaSAyIOW3peeoi+mqqOaetuOAgeWFrSBUYWIg55WM6Z2i5aOz44CB5rex5rWF6Imy5Li76aKY44CB6K6i6ZiF5a+85YWl44CBQ01TIOmmlumhteS4juiBmuWQiOaQnOe0ouOAgeivpuaDhS/pgInpm4bop6PmnpDjgIHmlLbol4/kuI7op4LnnIvljoblj7LjgIHmnKzmnLogVUEvUmVmZXJlci9Db29raWUg5Lit57un77yM5Lul5Y+KIGxpYm1wdiDmoaXmjqXlkb3ku6TjgILmkq3mlL7lhoXmoLjku43pnIDlnKjnnJ/mnLrpqozor4HvvIzonJjom5vov5DooYzml7bjgIHnvZHnm5jjgIHlvLnluZXjgIHnm7Tmkq3jgIFCVOOAgVN5bmNwbGF5IOWwmuacqui/geenu++8jCoq5bCa5pyq6L6+5Yiw5LiO5LiK5ri4IDE6MSDlj6/nlKjnmoTnqIvluqYqKuOAguivpuingSBb6L+B56e76K6h5YiSXShkb2NzL01JR1JBVElPTl9QTEFOLm1kKeOAggoKIyMg5oqA5pyv6YCJ5Z6LCgp8IOWxgiB8IOaWueahiCB8CnwgLS0tIHwgLS0tIHwKfCDlkI7nq68gfCBSdXN0IDIwMjEgLyBUYXVyaSAyIHwKfCDliY3nq68gfCBUeXBlU2NyaXB0ICsgVml0Ze+8iOaXoOmHjeWeiyBVSSDmoYbmnrbvvIzotLTov5HkuIrmuLjoh6rnu5jnu4Tku7bvvIkgfAp8IOaSreaUviB8IGxpYm1wdu+8iGFybTY0IOmihOe8luivkSBBQVLvvIznu48gVGF1cmkgQW5kcm9pZCDmj5Lku7bmoaXmjqXvvIkgfAp8IOacrOWcsOWtmOWCqCB8IFJ1c3Qg5L6nIGBzZXJkZV9qc29uYCDmlofku7blrZjlgqjvvIjlr7npvZDkuIrmuLggYHNoYXJlZF9wcmVmZXJlbmNlc2Ag55qE6ZSu5ZCN77yJIHwKfCDmnoTlu7ogfCBHaXRIdWIgQWN0aW9ucyDkupHnq6/lh7ogQVBLIHwKCiMjIOinhuinieWfuuWHhgoK5Y+W6Ieq5LiK5ri4IGBsaWIvY29yZS90aGVtZS9hcHBfdGhlbWUuZGFydGAg5LiO5YWo5Yqf6IO954mIIEFuZHJvaWQg5oiq5Zu+77yaCgotIOa3seiJsuiDjOaZryBgIzBGMTMwRGDvvIzljaHniYcgYCMxQTIxMThg77yM5a+56K+d5qGGIGAjMUEyMTE4YO+8jOW6leagj+eOu+eSg+mdouadvwotIOm7mOiupOS4u+mimOenjeWtkOiJsuS4uua1hee7v+iJsuezu++8iOS4iua4uCA1IOenjeS4u+mimOiJsuWPr+WIh+aNou+8iQotIOWchuinku+8muWNoeeJhyAyMnB444CB5a+56K+d5qGGIDI2cHjjgIHlupXpg6jmir3lsYkgMjhweOOAgei+k+WFpeahhi9DaGlwIDE4cHgv6IO25ZuKCi0g5bqV6YOo5a+86IiqIDYg6aG577ya6aaW6aG1IC8g5pCc57SiIC8g55u05pKtIC8g6L+954mHIC8g5Yqf6IO9IC8g6K6+572uCi0g5qCH6aKY5a2X5L2TIE1pU2Fuc++8jOato+aWhyBmYWxsYmFjayDliLDns7vnu58gQ0pLIOWtl+S9kwoKIyMg5pys5Zyw5byA5Y+RCgpgYGBiYXNoCm5wbSBpbnN0YWxsCm5wbSBydW4gZGV2ICAgICAgICAgICMg5YmN56uv6aKE6KeICm5wbSBydW4gdGF1cmkgZGV2ICAgICMgVGF1cmkg5qGM6Z2i6LCD6K+V77yIQW5kcm9pZCDmoaXmjqXku4XlnKggQVBLIOS4reeUn+aViO+8iQpgYGAKCkFuZHJvaWQg5p6E5bu655SxIENJIOWujOaIkO+8mgoKYGBgYmFzaApucG0gcnVuIHRhdXJpIGFuZHJvaWQgaW5pdApucG0gcnVuIHRhdXJpIGFuZHJvaWQgYnVpbGQgLS1hcGsKYGBgCgojIyDorrjlj6/kuI7oh7TosKIKCuS7o+eggemHh+eUqCAqKkdQTC0zLjAqKu+8jOS4juS4iua4uOS4gOiHtO+8jOingSBbTElDRU5TRV0oTElDRU5TRSnjgIIKCuacrOmhueebruaYr+S4iua4uCBNaXNhVFYg55qE6KGN55Sf5a6e546w77yM55WM6Z2i6KeG6KeJ5LiO5Yqf6IO96L6555WM5Y+C6ICD77yaCgotIFt5YWdhbWktaHVlL01pc2FUVl0oaHR0cHM6Ly9naXRodWIuY29tL3lhZ2FtaS1odWUvTWlzYVRWKe+8iOS4iua4uO+8jEdQTC0zLjDvvIkKLSBbeWFnYW1pLWh1ZS9XaW4tYm94XShodHRwczovL2dpdGh1Yi5jb20veWFnYW1pLWh1ZS9XaW4tYm94KQotIFttcHYtYW5kcm9pZF0oaHR0cHM6Ly9naXRodWIuY29tL21wdi1hbmRyb2lkL21wdi1hbmRyb2lkKSAvIFtzYmVubWVkZG91ci9saWJtcHYtYW5kcm9pZF0oaHR0cHM6Ly9naXRodWIuY29tL3NiZW5tZWRkb3VyL2xpYm1wdi1hbmRyb2lkKQotIFtLYXp1bWldKGh0dHBzOi8vZ2l0aHViLmNvbS9QcmVkaWRpdC9LYXp1bWkp77yI55WM6Z2i6KeG6KeJ5Y+C6ICD77yJCgrkuIrmuLjlupTnlKjlm77moIfkuI3pgILnlKggR1BM77yM5pys6aG555uu5LiN5aSN5Yi26K+l5Zu+5qCH44CC56ys5LiJ5pa557uE5Lu26K645Y+v6KeBIFtUSElSRF9QQVJUWV9OT1RJQ0VTLm1kXShUSElSRF9QQVJUWV9OT1RJQ0VTLm1kKeOAggoKIyMg5YWN6LSj5aOw5piOCgrmnKzpobnnm67kuI7kuIrmuLjkuIDmoLfvvIzlj6rmmK/pgJrnlKjmkq3mlL7lmajlpJblo7PvvJrkuI3mj5DkvpvjgIHkuI3lrZjlgqjjgIHkuI3liIblj5Hku7vkvZXpn7Pop4bpopHlhoXlrrnvvIzkuI3lhoXnva7ku7vkvZXlvbHop4bmupDjgILmiYDmnInorqLpmIXmupDjgIHnm7Tmkq3mupDkuI7lh63mja7nlLHkvb/nlKjogIXoh6rooYzmj5DkvpvvvIzlhbblkIjms5XmgKfkuI7kvb/nlKjlkI7mnpznlLHkvb/nlKjogIXoh6rooYzmib/mi4XjgIIK
+# MisaTV-Rust
+
+用 **Rust + Tauri 2 + libmpv** 对 [yagami-hue/MisaTV](https://github.com/yagami-hue/MisaTV) 全功能版 Android 客户端做逐模块复刻。
+
+> 目标：界面与功能尽可能与上游一致；不内置任何影视源、解析接口或直播源。
+
+## 当前状态
+
+**阶段 1/2 进行中。** 已实现 Tauri 2 工程骨架、六 Tab 界面壳、深浅色主题、订阅导入、CMS 首页与聚合搜索、详情/选集解析、收藏与观看历史、本机 UA/Referer/Cookie 中继，以及 libmpv 桥接命令。播放内核仍需在真机验证，蜘蛛运行时、网盘、弹幕、直播、BT、Syncplay 尚未迁移，**尚未达到与上游 1:1 可用的程度**。详见 [迁移计划](docs/MIGRATION_PLAN.md)。
+
+## 技术选型
+
+| 层 | 方案 |
+| --- | --- |
+| 后端 | Rust 2021 / Tauri 2 |
+| 前端 | TypeScript + Vite（无重型 UI 框架，贴近上游自绘组件） |
+| 播放 | libmpv（arm64 预编译 AAR，经 Tauri Android 插件桥接） |
+| 本地存储 | Rust 侧 `serde_json` 文件存储（对齐上游 `shared_preferences` 的键名） |
+| 构建 | GitHub Actions 云端出 APK |
+
+## 视觉基准
+
+取自上游 `lib/core/theme/app_theme.dart` 与全功能版 Android 截图：
+
+- 深色背景 `#0F130D`，卡片 `#1A2118`，对话框 `#1A2118`，底栏玻璃面板
+- 默认主题种子色为浅绿色系（上游 5 种主题色可切换）
+- 圆角：卡片 22px、对话框 26px、底部抽屉 28px、输入框/Chip 18px/胶囊
+- 底部导航 6 项：首页 / 搜索 / 直播 / 追片 / 功能 / 设置
+- 标题字体 MiSans，正文 fallback 到系统 CJK 字体
+
+## 本地开发
+
+```bash
+npm install
+npm run dev          # 前端预览
+npm run tauri dev    # Tauri 桌面调试（Android 桥接仅在 APK 中生效）
+```
+
+Android 构建由 CI 完成：
+
+```bash
+npm run tauri android init
+npm run tauri android build --apk
+```
+
+## 许可与致谢
+
+代码采用 **GPL-3.0**，与上游一致，见 [LICENSE](LICENSE)。
+
+本项目是上游 MisaTV 的衍生实现，界面视觉与功能边界参考：
+
+- [yagami-hue/MisaTV](https://github.com/yagami-hue/MisaTV)（上游，GPL-3.0）
+- [yagami-hue/Win-box](https://github.com/yagami-hue/Win-box)
+- [mpv-android](https://github.com/mpv-android/mpv-android) / [sbenmeddour/libmpv-android](https://github.com/sbenmeddour/libmpv-android)
+- [Kazumi](https://github.com/Predidit/Kazumi)（界面视觉参考）
+
+上游应用图标不适用 GPL，本项目不复制该图标。第三方组件许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 免责声明
+
+本项目与上游一样，只是通用播放器外壳：不提供、不存储、不分发任何音视频内容，不内置任何影视源。所有订阅源、直播源与凭据由使用者自行提供，其合法性与使用后果由使用者自行承担。

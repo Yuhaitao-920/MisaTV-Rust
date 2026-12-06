@@ -11,6 +11,8 @@ pub struct AppState {
     #[serde(default)]
     pub site_configs: Vec<SiteConfig>,
     #[serde(default)]
+    pub live_channels: Vec<LiveChannel>,
+    #[serde(default)]
     pub history: Vec<HistoryItem>,
     #[serde(default)]
     pub favorites: Vec<FavoriteItem>,
@@ -97,6 +99,15 @@ pub struct VodList {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct LiveChannel {
+    pub name: String,
+    pub url: String,
+    #[serde(default)]
+    pub group: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FavoriteItem {
     pub id: String,
     pub title: String,
@@ -112,6 +123,7 @@ impl Default for AppState {
             seed: "#a8d99b".into(),
             sites: Vec::new(),
             site_configs: Vec::new(),
+            live_channels: Vec::new(),
             history: Vec::new(),
             favorites: Vec::new(),
         }

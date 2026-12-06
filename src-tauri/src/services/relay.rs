@@ -1,1 +1,92 @@
-dXNlIHJlcXdlc3Q6OmJsb2NraW5nOjpDbGllbnQ7CnVzZSBzdGQ6OnRpbWU6OkR1cmF0aW9uOwp1c2UgdGlueV9odHRwOjp7SGVhZGVyLCBSZXNwb25zZSwgU2VydmVyLCBTdGF0dXNDb2RlfTsKCi8vLyDmnKzmnLrkuK3nu6fvvJoxMjcuMC4wLjE6OTk3OC8/dXJsPTxlbmNvZGVkPiZ1YT0mcmVmZXJlcj0mY29va2llPQovLy8g55So6YCU5LiO5LiK5ri45LiA6Ie077ya57uZ5Y+W5rWB6K+35rGC5rOo5YWlIFVBIC8gUmVmZXJlciAvIENvb2tpZeOAggpwdWIgZm4gc3RhcnQoKSB7CiAgICBzdGQ6OnRocmVhZDo6c3Bhd24ofHwgewogICAgICAgIGxldCBzZXJ2ZXIgPSBtYXRjaCBTZXJ2ZXI6Omh0dHAoIjEyNy4wLjAuMTo5OTc4IikgewogICAgICAgICAgICBPayhzKSA9PiBzLAogICAgICAgICAgICBFcnIoZSkgPT4gewogICAgICAgICAgICAgICAgZXByaW50bG4hKCJbcmVsYXldIOaXoOazleebkeWQrCAxMjcuMC4wLjE6OTk3ODoge2V9Iik7CiAgICAgICAgICAgICAgICByZXR1cm47CiAgICAgICAgICAgIH0KICAgICAgICB9OwogICAgICAgIGxldCBjbGllbnQgPSBtYXRjaCBDbGllbnQ6OmJ1aWxkZXIoKQogICAgICAgICAgICAudGltZW91dChEdXJhdGlvbjo6ZnJvbV9zZWNzKDMwKSkKICAgICAgICAgICAgLmRhbmdlcl9hY2NlcHRfaW52YWxpZF9jZXJ0cyh0cnVlKQogICAgICAgICAgICAuYnVpbGQoKQogICAgICAgIHsKICAgICAgICAgICAgT2soYykgPT4gYywKICAgICAgICAgICAgRXJyKGUpID0+IHsKICAgICAgICAgICAgICAgIGVwcmludGxuISgiW3JlbGF5XSDliJvlu7ogSFRUUCDlrqLmiLfnq6/lpLHotKU6IHtlfSIpOwogICAgICAgICAgICAgICAgcmV0dXJuOwogICAgICAgICAgICB9CiAgICAgICAgfTsKCiAgICAgICAgZm9yIHJlcXVlc3QgaW4gc2VydmVyLmluY29taW5nX3JlcXVlc3RzKCkgewogICAgICAgICAgICBsZXQgdXJpID0gbWF0Y2ggcmVxd2VzdDo6VXJsOjpwYXJzZSgmZm9ybWF0ISgiaHR0cDovL3JlbGF5LmxvY2Fse30iLCByZXF1ZXN0LnVybCgpKSkgewogICAgICAgICAgICAgICAgT2sodSkgPT4gdSwKICAgICAgICAgICAgICAgIEVycihfKSA9PiB7CiAgICAgICAgICAgICAgICAgICAgbGV0IF8gPSByZXF1ZXN0LnJlc3BvbmQoUmVzcG9uc2U6OmZyb21fc3RyaW5nKCJiYWQgcmVxdWVzdCIpLndpdGhfc3RhdHVzX2NvZGUoU3RhdHVzQ29kZSg0MDApKSk7CiAgICAgICAgICAgICAgICAgICAgY29udGludWU7CiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgIH07CiAgICAgICAgICAgIGxldCBtdXQgcGFpcnMgPSB1cmkucXVlcnlfcGFpcnMoKTsKICAgICAgICAgICAgbGV0IHRhcmdldCA9IHBhaXJzCiAgICAgICAgICAgICAgICAuZmluZCh8KGssIF8pfCBrID09ICJ1cmwiKQogICAgICAgICAgICAgICAgLm1hcCh8KF8sIHYpfCB2LmludG9fb3duZWQoKSk7CiAgICAgICAgICAgIGxldCB1YSA9IHBhaXJzLmZpbmQofChrLCBfKXwgayA9PSAidWEiKS5tYXAofChfLCB2KXwgdi5pbnRvX293bmVkKCkpOwogICAgICAgICAgICBsZXQgcmVmZXJlciA9IHBhaXJzLmZpbmQofChrLCBfKXwgayA9PSAicmVmZXJlciIpLm1hcCh8KF8sIHYpfCB2LmludG9fb3duZWQoKSk7CiAgICAgICAgICAgIGxldCBjb29raWUgPSBwYWlycy5maW5kKHwoaywgXyl8IGsgPT0gImNvb2tpZSIpLm1hcCh8KF8sIHYpfCB2LmludG9fb3duZWQoKSk7CgogICAgICAgICAgICBsZXQgU29tZSh0YXJnZXQpID0gdGFyZ2V0IGVsc2UgewogICAgICAgICAgICAgICAgbGV0IF8gPSByZXF1ZXN0LnJlc3BvbmQoUmVzcG9uc2U6OmZyb21fc3RyaW5nKCJtaXNzaW5nIHVybCIpLndpdGhfc3RhdHVzX2NvZGUoU3RhdHVzQ29kZSg0MDApKSk7CiAgICAgICAgICAgICAgICBjb250aW51ZTsKICAgICAgICAgICAgfTsKCiAgICAgICAgICAgIGxldCBtdXQgYnVpbGRlciA9IGNsaWVudC5nZXQoJnRhcmdldCk7CiAgICAgICAgICAgIGlmIGxldCBTb21lKHVhKSA9IHVhIHsKICAgICAgICAgICAgICAgIGJ1aWxkZXIgPSBidWlsZGVyLmhlYWRlcigiVXNlci1BZ2VudCIsIHVhKTsKICAgICAgICAgICAgfSBlbHNlIHsKICAgICAgICAgICAgICAgIGJ1aWxkZXIgPSBidWlsZGVyLmhlYWRlcigiVXNlci1BZ2VudCIsICJNb3ppbGxhLzUuMCAoTGludXg7IEFuZHJvaWQgMTMpIik7CiAgICAgICAgICAgIH0KICAgICAgICAgICAgaWYgbGV0IFNvbWUocmVmZXJlcikgPSByZWZlcmVyIHsKICAgICAgICAgICAgICAgIGJ1aWxkZXIgPSBidWlsZGVyLmhlYWRlcigiUmVmZXJlciIsIHJlZmVyZXIpOwogICAgICAgICAgICB9CiAgICAgICAgICAgIGlmIGxldCBTb21lKGNvb2tpZSkgPSBjb29raWUgewogICAgICAgICAgICAgICAgYnVpbGRlciA9IGJ1aWxkZXIuaGVhZGVyKCJDb29raWUiLCBjb29raWUpOwogICAgICAgICAgICB9CgogICAgICAgICAgICBsZXQgcmVzcG9uc2UgPSBtYXRjaCBidWlsZGVyLnNlbmQoKSB7CiAgICAgICAgICAgICAgICBPayhyKSA9PiByLAogICAgICAgICAgICAgICAgRXJyKGUpID0+IHsKICAgICAgICAgICAgICAgICAgICBsZXQgXyA9IHJlcXVlc3QucmVzcG9uZCgKICAgICAgICAgICAgICAgICAgICAgICAgUmVzcG9uc2U6OmZyb21fc3RyaW5nKGZvcm1hdCEoInVwc3RyZWFtIGVycm9yOiB7ZX0iKSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIC53aXRoX3N0YXR1c19jb2RlKFN0YXR1c0NvZGUoNTAyKSksCiAgICAgICAgICAgICAgICAgICAgKTsKICAgICAgICAgICAgICAgICAgICBjb250aW51ZTsKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfTsKCiAgICAgICAgICAgIGxldCBzdGF0dXMgPSByZXNwb25zZS5zdGF0dXMoKS5hc191MTYoKTsKICAgICAgICAgICAgbGV0IGNvbnRlbnRfdHlwZSA9IHJlc3BvbnNlCiAgICAgICAgICAgICAgICAuaGVhZGVycygpCiAgICAgICAgICAgICAgICAuZ2V0KHJlcXdlc3Q6OmhlYWRlcjo6Q09OVEVOVF9UWVBFKQogICAgICAgICAgICAgICAgLmFuZF90aGVuKHx2fCB2LnRvX3N0cigpLm9rKCkpCiAgICAgICAgICAgICAgICAudW53cmFwX29yKCJhcHBsaWNhdGlvbi9vY3RldC1zdHJlYW0iKQogICAgICAgICAgICAgICAgLnRvX3N0cmluZygpOwogICAgICAgICAgICBsZXQgYm9keSA9IHJlc3BvbnNlLmJ5dGVzKCkudW53cmFwX29yX2RlZmF1bHQoKS50b192ZWMoKTsKCiAgICAgICAgICAgIGxldCBtdXQgb3V0ID0gUmVzcG9uc2U6OmZyb21fZGF0YShib2R5KS53aXRoX3N0YXR1c19jb2RlKFN0YXR1c0NvZGUoc3RhdHVzKSk7CiAgICAgICAgICAgIGlmIGxldCBPayhoZWFkZXIpID0gSGVhZGVyOjpmcm9tX2J5dGVzKCZiIkNvbnRlbnQtVHlwZSJbLi5dLCBjb250ZW50X3R5cGUuYXNfYnl0ZXMoKSkgewogICAgICAgICAgICAgICAgb3V0LmFkZF9oZWFkZXIoaGVhZGVyKTsKICAgICAgICAgICAgfQogICAgICAgICAgICBpZiBsZXQgT2soaGVhZGVyKSA9IEhlYWRlcjo6ZnJvbV9ieXRlcygmYiJBY2Nlc3MtQ29udHJvbC1BbGxvdy1PcmlnaW4iWy4uXSwgJmIiKiJbLi5dKSB7CiAgICAgICAgICAgICAgICBvdXQuYWRkX2hlYWRlcihoZWFkZXIpOwogICAgICAgICAgICB9CiAgICAgICAgICAgIGxldCBfID0gcmVxdWVzdC5yZXNwb25kKG91dCk7CiAgICAgICAgfQogICAgfSk7Cn0K
+use reqwest::blocking::Client;
+use std::time::Duration;
+use tiny_http::{Header, Response, Server, StatusCode};
+
+/// 本机中继：127.0.0.1:9978/?url=<encoded>&ua=&referer=&cookie=
+/// 用途与上游一致：给取流请求注入 UA / Referer / Cookie。
+pub fn start() {
+    std::thread::spawn(|| {
+        let server = match Server::http("127.0.0.1:9978") {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("[relay] 无法监听 127.0.0.1:9978: {e}");
+                return;
+            }
+        };
+        let client = match Client::builder()
+            .timeout(Duration::from_secs(30))
+            .danger_accept_invalid_certs(true)
+            .build()
+        {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("[relay] 创建 HTTP 客户端失败: {e}");
+                return;
+            }
+        };
+
+        for request in server.incoming_requests() {
+            let uri = match reqwest::Url::parse(&format!("http://relay.local{}", request.url())) {
+                Ok(u) => u,
+                Err(_) => {
+                    let _ = request.respond(Response::from_string("bad request").with_status_code(StatusCode(400)));
+                    continue;
+                }
+            };
+            let mut pairs = uri.query_pairs();
+            let target = pairs
+                .find(|(k, _)| k == "url")
+                .map(|(_, v)| v.into_owned());
+            let ua = pairs.find(|(k, _)| k == "ua").map(|(_, v)| v.into_owned());
+            let referer = pairs.find(|(k, _)| k == "referer").map(|(_, v)| v.into_owned());
+            let cookie = pairs.find(|(k, _)| k == "cookie").map(|(_, v)| v.into_owned());
+
+            let Some(target) = target else {
+                let _ = request.respond(Response::from_string("missing url").with_status_code(StatusCode(400)));
+                continue;
+            };
+
+            let mut builder = client.get(&target);
+            if let Some(ua) = ua {
+                builder = builder.header("User-Agent", ua);
+            } else {
+                builder = builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 13)");
+            }
+            if let Some(referer) = referer {
+                builder = builder.header("Referer", referer);
+            }
+            if let Some(cookie) = cookie {
+                builder = builder.header("Cookie", cookie);
+            }
+
+            let response = match builder.send() {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = request.respond(
+                        Response::from_string(format!("upstream error: {e}"))
+                            .with_status_code(StatusCode(502)),
+                    );
+                    continue;
+                }
+            };
+
+            let status = response.status().as_u16();
+            let content_type = response
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("application/octet-stream")
+                .to_string();
+            let body = response.bytes().unwrap_or_default().to_vec();
+
+            let mut out = Response::from_data(body).with_status_code(StatusCode(status));
+            if let Ok(header) = Header::from_bytes(&b"Content-Type"[..], content_type.as_bytes()) {
+                out.add_header(header);
+            }
+            if let Ok(header) = Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]) {
+                out.add_header(header);
+            }
+            let _ = request.respond(out);
+        }
+    });
+}

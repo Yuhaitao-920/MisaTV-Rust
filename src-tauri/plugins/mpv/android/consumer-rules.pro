@@ -1,1 +1,4 @@
-IyDkv53nlZkgbGlibXB2IEpOSSDmoaXmjqXnsbsKLWtlZXAgY2xhc3MgZnIubmV4dHYubGlibXB2LioqIHsgKjsgfQota2VlcCBjbGFzcyBrb3RsaW54LnNlcmlhbGl6YXRpb24uKiogeyAqOyB9Ci1kb250d2FybiBrb3RsaW54LnNlcmlhbGl6YXRpb24uKioK
+# 保留 libmpv JNI 桥接类
+-keep class fr.nextv.libmpv.** { *; }
+-keep class kotlinx.serialization.** { *; }
+-dontwarn kotlinx.serialization.**

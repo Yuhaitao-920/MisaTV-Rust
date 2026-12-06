@@ -1,1 +1,189 @@
-dXNlIGZ1dHVyZXM6OmZ1dHVyZTo6am9pbl9hbGw7CnVzZSB0YXVyaTo6U3RhdGU7Cgp1c2UgY3JhdGU6OnsKICAgIG1vZGVsczo6e0FwcFN0YXRlLCBGYXZvcml0ZUl0ZW0sIEhpc3RvcnlJdGVtLCBTaXRlQ29uZmlnLCBWb2QsIFZvZExpc3R9LAogICAgc2VydmljZXM6OmNtcywKICAgIHN0YXRlOjpTdGF0ZVN0b3JlLAp9OwoKI1t0YXVyaTo6Y29tbWFuZF0KcHViIGZuIGdldF9zdGF0ZShzdG9yZTogU3RhdGU8J18sIFN0YXRlU3RvcmU+KSAtPiBBcHBTdGF0ZSB7CiAgICBzdG9yZS5zbmFwc2hvdCgpCn0KCiNbdGF1cmk6OmNvbW1hbmRdCnB1YiBmbiBzZXRfc3RhdGUoc3RvcmU6IFN0YXRlPCdfLCBTdGF0ZVN0b3JlPiwgcGF0Y2g6IHNlcmRlX2pzb246OlZhbHVlKSAtPiBSZXN1bHQ8QXBwU3RhdGUsIFN0cmluZz4gewogICAgc3RvcmUucGF0Y2gocGF0Y2gpCn0KCiNbdGF1cmk6OmNvbW1hbmRdCnB1YiBmbiBvcGVuX2V4dGVybmFsKGFwcDogdGF1cmk6OkFwcEhhbmRsZSwgdXJsOiBTdHJpbmcpIC0+IFJlc3VsdDwoKSwgU3RyaW5nPiB7CiAgICB1c2UgdGF1cmlfcGx1Z2luX29wZW5lcjo6T3BlbmVyRXh0OwogICAgYXBwLm9wZW5lcigpCiAgICAgICAgLm9wZW5fdXJsKHVybCwgTm9uZTo6PCZzdHI+KQogICAgICAgIC5tYXBfZXJyKHxlfCBlLnRvX3N0cmluZygpKQp9CgojW3RhdXJpOjpjb21tYW5kXQpwdWIgYXN5bmMgZm4gaW1wb3J0X3N1YnNjcmlwdGlvbihzdG9yZTogU3RhdGU8J18sIFN0YXRlU3RvcmU+LCB0ZXh0OiBTdHJpbmcpIC0+IFJlc3VsdDx1c2l6ZSwgU3RyaW5nPiB7CiAgICBsZXQgYm9keSA9IGlmIHRleHQudHJpbV9zdGFydCgpLnN0YXJ0c193aXRoKCJodHRwOi8vIikgfHwgdGV4dC50cmltX3N0YXJ0KCkuc3RhcnRzX3dpdGgoImh0dHBzOi8vIikgewogICAgICAgIGxldCBjbGllbnQgPSByZXF3ZXN0OjpDbGllbnQ6OmJ1aWxkZXIoKQogICAgICAgICAgICAudGltZW91dChzdGQ6OnRpbWU6OkR1cmF0aW9uOjpmcm9tX3NlY3MoMjApKQogICAgICAgICAgICAuYnVpbGQoKQogICAgICAgICAgICAubWFwX2Vycih8ZXwgZS50b19zdHJpbmcoKSk/OwogICAgICAgIGxldCByZXNwb25zZSA9IGNsaWVudAogICAgICAgICAgICAuZ2V0KCZ0ZXh0KQogICAgICAgICAgICAuaGVhZGVyKCJVc2VyLUFnZW50IiwgIk1vemlsbGEvNS4wIChMaW51eDsgQW5kcm9pZCAxMykiKQogICAgICAgICAgICAuc2VuZCgpCiAgICAgICAgICAgIC5hd2FpdAogICAgICAgICAgICAubWFwX2Vycih8ZXwgZm9ybWF0ISgi5LiL6L296K6i6ZiF5aSx6LSlOiB7ZX0iKSk/OwogICAgICAgIHJlc3BvbnNlLnRleHQoKS5hd2FpdC5tYXBfZXJyKHxlfCBlLnRvX3N0cmluZygpKT8KICAgIH0gZWxzZSB7CiAgICAgICAgdGV4dAogICAgfTsKCiAgICBsZXQgc2l0ZXMgPSBjbXM6OnBhcnNlX3N1YnNjcmlwdGlvbigmYm9keSk/OwogICAgbGV0IG11dCBuZXh0ID0gc3RvcmUuc25hcHNob3QoKTsKICAgIGZvciBzaXRlIGluICZzaXRlcyB7CiAgICAgICAgaWYgbGV0IFNvbWUoZXhpc3RpbmcpID0gbmV4dC5zaXRlX2NvbmZpZ3MuaXRlcl9tdXQoKS5maW5kKHxzfCBzLmtleSA9PSBzaXRlLmtleSkgewogICAgICAgICAgICAqZXhpc3RpbmcgPSBzaXRlLmNsb25lKCk7CiAgICAgICAgfSBlbHNlIHsKICAgICAgICAgICAgbmV4dC5zaXRlX2NvbmZpZ3MucHVzaChzaXRlLmNsb25lKCkpOwogICAgICAgIH0KICAgIH0KICAgIG5leHQuc2l0ZXMgPSBuZXh0LnNpdGVfY29uZmlncy5pdGVyKCkubWFwKHxzfCBzLm5hbWUuY2xvbmUoKSkuY29sbGVjdCgpOwogICAgbGV0IGNvdW50ID0gc2l0ZXMubGVuKCk7CiAgICBzdG9yZS5wYXRjaChzZXJkZV9qc29uOjp0b192YWx1ZShuZXh0KS5tYXBfZXJyKHxlfCBlLnRvX3N0cmluZygpKT8pPzsKICAgIE9rKGNvdW50KQp9CgojW3RhdXJpOjpjb21tYW5kXQpwdWIgZm4gdG9nZ2xlX2Zhdm9yaXRlKHN0b3JlOiBTdGF0ZTwnXywgU3RhdGVTdG9yZT4sIHZvZDogVm9kKSAtPiBSZXN1bHQ8Ym9vbCwgU3RyaW5nPiB7CiAgICBsZXQgbXV0IG5leHQgPSBzdG9yZS5zbmFwc2hvdCgpOwogICAgbGV0IGV4aXN0ZWQgPSBuZXh0LmZhdm9yaXRlcy5pdGVyKCkuYW55KHxmfCBmLmlkID09IHZvZC5pZCk7CiAgICBpZiBleGlzdGVkIHsKICAgICAgICBuZXh0LmZhdm9yaXRlcy5yZXRhaW4ofGZ8IGYuaWQgIT0gdm9kLmlkKTsKICAgIH0gZWxzZSB7CiAgICAgICAgbmV4dC5mYXZvcml0ZXMucHVzaChGYXZvcml0ZUl0ZW0gewogICAgICAgICAgICBpZDogdm9kLmlkLAogICAgICAgICAgICB0aXRsZTogdm9kLm5hbWUsCiAgICAgICAgICAgIGNvdmVyOiB2b2QuY292ZXIsCiAgICAgICAgfSk7CiAgICB9CiAgICBzdG9yZS5wYXRjaChzZXJkZV9qc29uOjp0b192YWx1ZShuZXh0KS5tYXBfZXJyKHxlfCBlLnRvX3N0cmluZygpKT8pPzsKICAgIE9rKCFleGlzdGVkKQp9CgojW3RhdXJpOjpjb21tYW5kXQpwdWIgZm4gcmVjb3JkX2hpc3Rvcnkoc3RvcmU6IFN0YXRlPCdfLCBTdGF0ZVN0b3JlPiwgdm9kOiBWb2QsIHByb2dyZXNzOiBmNjQpIC0+IFJlc3VsdDwoKSwgU3RyaW5nPiB7CiAgICBsZXQgbXV0IG5leHQgPSBzdG9yZS5zbmFwc2hvdCgpOwogICAgbmV4dC5oaXN0b3J5LnJldGFpbih8aHwgaC5pZCAhPSB2b2QuaWQpOwogICAgbmV4dC5oaXN0b3J5Lmluc2VydCgKICAgICAgICAwLAogICAgICAgIEhpc3RvcnlJdGVtIHsKICAgICAgICAgICAgaWQ6IHZvZC5pZCwKICAgICAgICAgICAgdGl0bGU6IHZvZC5uYW1lLAogICAgICAgICAgICBjb3Zlcjogdm9kLmNvdmVyLAogICAgICAgICAgICBwcm9ncmVzcywKICAgICAgICB9LAogICAgKTsKICAgIG5leHQuaGlzdG9yeS50cnVuY2F0ZSgzMDApOwogICAgc3RvcmUucGF0Y2goc2VyZGVfanNvbjo6dG9fdmFsdWUobmV4dCkubWFwX2Vycih8ZXwgZS50b19zdHJpbmcoKSk/KT87CiAgICBPaygoKSkKfQoKI1t0YXVyaTo6Y29tbWFuZF0KcHViIGZuIGNsZWFyX2hpc3Rvcnkoc3RvcmU6IFN0YXRlPCdfLCBTdGF0ZVN0b3JlPikgLT4gUmVzdWx0PCgpLCBTdHJpbmc+IHsKICAgIGxldCBtdXQgbmV4dCA9IHN0b3JlLnNuYXBzaG90KCk7CiAgICBuZXh0Lmhpc3RvcnkuY2xlYXIoKTsKICAgIHN0b3JlLnBhdGNoKHNlcmRlX2pzb246OnRvX3ZhbHVlKG5leHQpLm1hcF9lcnIofGV8IGUudG9fc3RyaW5nKCkpPyk/OwogICAgT2soKCkpCn0KCiNbdGF1cmk6OmNvbW1hbmRdCnB1YiBmbiBsaXN0X3NpdGVzKHN0b3JlOiBTdGF0ZTwnXywgU3RhdGVTdG9yZT4pIC0+IFZlYzxTaXRlQ29uZmlnPiB7CiAgICBzdG9yZQogICAgICAgIC5zbmFwc2hvdCgpCiAgICAgICAgLnNpdGVfY29uZmlncwogICAgICAgIC5pbnRvX2l0ZXIoKQogICAgICAgIC5maWx0ZXIofHN8IHMuZW5hYmxlZCkKICAgICAgICAuY29sbGVjdCgpCn0KCiNbdGF1cmk6OmNvbW1hbmRdCnB1YiBhc3luYyBmbiBmZXRjaF9ob21lKAogICAgc3RvcmU6IFN0YXRlPCdfLCBTdGF0ZVN0b3JlPiwKICAgIHNpdGVfa2V5OiBPcHRpb248U3RyaW5nPiwKICAgIHR5cGVfaWQ6IE9wdGlvbjxTdHJpbmc+LAogICAgcGFnZTogT3B0aW9uPGkzMj4sCikgLT4gUmVzdWx0PFZvZExpc3QsIFN0cmluZz4gewogICAgbGV0IHN0YXRlID0gc3RvcmUuc25hcHNob3QoKTsKICAgIGxldCBzaXRlczogVmVjPFNpdGVDb25maWc+ID0gc3RhdGUKICAgICAgICAuc2l0ZV9jb25maWdzCiAgICAgICAgLmludG9faXRlcigpCiAgICAgICAgLmZpbHRlcih8c3wgcy5lbmFibGVkICYmIHNpdGVfa2V5LmFzX3JlZigpLmlzX25vbmVfb3IofGt8ICZzLmtleSA9PSBrKSkKICAgICAgICAuY29sbGVjdCgpOwoKICAgIGxldCBtdXQgcmVzdWx0ID0gVm9kTGlzdCB7CiAgICAgICAgbGlzdDogVmVjOjpuZXcoKSwKICAgICAgICBjYXRlZ29yaWVzOiBWZWM6Om5ldygpLAogICAgICAgIHBhZ2U6IHBhZ2UudW53cmFwX29yKDEpLAogICAgICAgIHBhZ2VfY291bnQ6IDEsCiAgICB9OwoKICAgIGZvciBzaXRlIGluIHNpdGVzIHsKICAgICAgICBtYXRjaCBjbXM6OmZldGNoX2hvbWUoJnNpdGUsIHR5cGVfaWQuYXNfZGVyZWYoKSwgcmVzdWx0LnBhZ2UpLmF3YWl0IHsKICAgICAgICAgICAgT2socGFydCkgPT4gewogICAgICAgICAgICAgICAgaWYgcmVzdWx0LmNhdGVnb3JpZXMuaXNfZW1wdHkoKSB7CiAgICAgICAgICAgICAgICAgICAgcmVzdWx0LmNhdGVnb3JpZXMgPSBwYXJ0LmNhdGVnb3JpZXM7CiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICByZXN1bHQucGFnZV9jb3VudCA9IHJlc3VsdC5wYWdlX2NvdW50Lm1heChwYXJ0LnBhZ2VfY291bnQpOwogICAgICAgICAgICAgICAgcmVzdWx0Lmxpc3QuZXh0ZW5kKHBhcnQubGlzdCk7CiAgICAgICAgICAgIH0KICAgICAgICAgICAgRXJyKF8pID0+IGNvbnRpbnVlLAogICAgICAgIH0KICAgIH0KICAgIE9rKHJlc3VsdCkKfQoKI1t0YXVyaTo6Y29tbWFuZF0KcHViIGFzeW5jIGZuIHNlYXJjaF92b2RzKHN0b3JlOiBTdGF0ZTwnXywgU3RhdGVTdG9yZT4sIGtleXdvcmQ6IFN0cmluZykgLT4gUmVzdWx0PFZlYzxWb2Q+LCBTdHJpbmc+IHsKICAgIGxldCBrZXl3b3JkID0ga2V5d29yZC50cmltKCkudG9fc3RyaW5nKCk7CiAgICBpZiBrZXl3b3JkLmlzX2VtcHR5KCkgewogICAgICAgIHJldHVybiBPayhWZWM6Om5ldygpKTsKICAgIH0KICAgIGxldCBzaXRlczogVmVjPFNpdGVDb25maWc+ID0gc3RvcmUKICAgICAgICAuc25hcHNob3QoKQogICAgICAgIC5zaXRlX2NvbmZpZ3MKICAgICAgICAuaW50b19pdGVyKCkKICAgICAgICAuZmlsdGVyKHxzfCBzLmVuYWJsZWQgJiYgcy5zZWFyY2hhYmxlKQogICAgICAgIC5jb2xsZWN0KCk7CgogICAgbGV0IHRhc2tzOiBWZWM8Xz4gPSBzaXRlcy5pdGVyKCkubWFwKHxzaXRlfCBjbXM6OnNlYXJjaChzaXRlLCAma2V5d29yZCkpLmNvbGxlY3QoKTsKICAgIGxldCByZXN1bHRzID0gam9pbl9hbGwodGFza3MpLmF3YWl0OwoKICAgIGxldCBtdXQgYWxsID0gVmVjOjpuZXcoKTsKICAgIGZvciByZXN1bHQgaW4gcmVzdWx0cyB7CiAgICAgICAgaWYgbGV0IE9rKHBhcnQpID0gcmVzdWx0IHsKICAgICAgICAgICAgYWxsLmV4dGVuZChwYXJ0Lmxpc3QpOwogICAgICAgIH0KICAgIH0KCiAgICBsZXQgbXV0IHNlZW4gPSBzdGQ6OmNvbGxlY3Rpb25zOjpIYXNoU2V0OjpuZXcoKTsKICAgIGFsbC5yZXRhaW4ofHZvZHwgewogICAgICAgIGxldCBrZXkgPSBmb3JtYXQhKCJ7fXx7fSIsIHZvZC5uYW1lLCB2b2QueWVhci5jbG9uZSgpLnVud3JhcF9vcl9kZWZhdWx0KCkpOwogICAgICAgIHNlZW4uaW5zZXJ0KGtleSkKICAgIH0pOwogICAgT2soYWxsKQp9Cg==
+use futures::future::join_all;
+use tauri::State;
+
+use crate::{
+    models::{AppState, FavoriteItem, HistoryItem, SiteConfig, Vod, VodList},
+    services::{self, cms},
+    state::StateStore,
+};
+
+#[tauri::command]
+pub fn get_state(store: State<'_, StateStore>) -> AppState {
+    store.snapshot()
+}
+
+#[tauri::command]
+pub fn set_state(store: State<'_, StateStore>, patch: serde_json::Value) -> Result<AppState, String> {
+    store.patch(patch)
+}
+
+#[tauri::command]
+pub fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> Result<usize, String> {
+    let body = if text.trim_start().starts_with("http://") || text.trim_start().starts_with("https://") {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let response = client
+            .get(&text)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13)")
+            .send()
+            .await
+            .map_err(|e| format!("下载订阅失败: {e}"))?;
+        response.text().await.map_err(|e| e.to_string())?
+    } else {
+        text
+    };
+
+    let sites = cms::parse_subscription(&body)?;
+    let mut next = store.snapshot();
+    for site in &sites {
+        if let Some(existing) = next.site_configs.iter_mut().find(|s| s.key == site.key) {
+            *existing = site.clone();
+        } else {
+            next.site_configs.push(site.clone());
+        }
+    }
+    next.sites = next.site_configs.iter().map(|s| s.name.clone()).collect();
+    let count = sites.len();
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(count)
+}
+
+#[tauri::command]
+pub fn import_live(store: State<'_, StateStore>, text: String) -> Result<usize, String> {
+    let channels = services::live::parse_subscription(&text);
+    let mut next = store.snapshot();
+    next.live_channels = channels;
+    let count = next.live_channels.len();
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(count)
+}
+
+#[tauri::command]
+pub fn toggle_favorite(store: State<'_, StateStore>, vod: Vod) -> Result<bool, String> {
+    let mut next = store.snapshot();
+    let existed = next.favorites.iter().any(|f| f.id == vod.id);
+    if existed {
+        next.favorites.retain(|f| f.id != vod.id);
+    } else {
+        next.favorites.push(FavoriteItem {
+            id: vod.id,
+            title: vod.name,
+            cover: vod.cover,
+        });
+    }
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(!existed)
+}
+
+#[tauri::command]
+pub fn record_history(store: State<'_, StateStore>, vod: Vod, progress: f64) -> Result<(), String> {
+    let mut next = store.snapshot();
+    next.history.retain(|h| h.id != vod.id);
+    next.history.insert(
+        0,
+        HistoryItem {
+            id: vod.id,
+            title: vod.name,
+            cover: vod.cover,
+            progress,
+        },
+    );
+    next.history.truncate(300);
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn clear_history(store: State<'_, StateStore>) -> Result<(), String> {
+    let mut next = store.snapshot();
+    next.history.clear();
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_sites(store: State<'_, StateStore>) -> Vec<SiteConfig> {
+    store
+        .snapshot()
+        .site_configs
+        .into_iter()
+        .filter(|s| s.enabled)
+        .collect()
+}
+
+#[tauri::command]
+pub async fn fetch_home(
+    store: State<'_, StateStore>,
+    site_key: Option<String>,
+    type_id: Option<String>,
+    page: Option<i32>,
+) -> Result<VodList, String> {
+    let state = store.snapshot();
+    let sites: Vec<SiteConfig> = state
+        .site_configs
+        .into_iter()
+        .filter(|s| s.enabled && site_key.as_ref().is_none_or(|k| &s.key == k))
+        .collect();
+
+    let mut result = VodList {
+        list: Vec::new(),
+        categories: Vec::new(),
+        page: page.unwrap_or(1),
+        page_count: 1,
+    };
+
+    for site in sites {
+        match cms::fetch_home(&site, type_id.as_deref(), result.page).await {
+            Ok(part) => {
+                if result.categories.is_empty() {
+                    result.categories = part.categories;
+                }
+                result.page_count = result.page_count.max(part.page_count);
+                result.list.extend(part.list);
+            }
+            Err(_) => continue,
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn search_vods(store: State<'_, StateStore>, keyword: String) -> Result<Vec<Vod>, String> {
+    let keyword = keyword.trim().to_string();
+    if keyword.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sites: Vec<SiteConfig> = store
+        .snapshot()
+        .site_configs
+        .into_iter()
+        .filter(|s| s.enabled && s.searchable)
+        .collect();
+
+    let tasks: Vec<_> = sites.iter().map(|site| cms::search(site, &keyword)).collect();
+    let results = join_all(tasks).await;
+
+    let mut all = Vec::new();
+    for result in results {
+        if let Ok(part) = result {
+            all.extend(part.list);
+        }
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    all.retain(|vod| {
+        let key = format!("{}|{}", vod.name, vod.year.clone().unwrap_or_default());
+        seen.insert(key)
+    });
+    Ok(all)
+}
