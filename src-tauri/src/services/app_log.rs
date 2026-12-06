@@ -124,10 +124,12 @@ impl Log for AppLogger {
 }
 
 fn now_parts() -> ((i32, u32, u32), (u32, u32, u32)) {
+    // 与 Kotlin 蜘蛛日志（SimpleDateFormat 默认本地时区）保持一致，统一按 UTC+8 输出。
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs() as i64;
+        .as_secs() as i64
+        + 8 * 3_600;
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
     (

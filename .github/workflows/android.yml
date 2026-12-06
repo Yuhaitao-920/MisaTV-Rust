@@ -65,6 +65,24 @@ jobs:
       - name: Init Tauri Android project
         run: npx tauri android init --ci
 
+      # 加固壳解密出的蜘蛛大量使用 http:// 数据源，Android 9+ 默认禁止明文流量，
+      # 不打开 usesCleartextTraffic 会抛 CLEARTEXT not permitted，homeContent 拿到空响应。
+      - name: Allow cleartext HTTP traffic
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'src-tauri/gen/android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          if 'android:usesCleartextTraffic' in s:
+              s = re.sub(r'android:usesCleartextTraffic="[^"]*"',
+                         'android:usesCleartextTraffic="true"', s)
+          else:
+              s = s.replace('<application',
+                            '<application android:usesCleartextTraffic="true"', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          grep -n 'usesCleartextTraffic' src-tauri/gen/android/app/src/main/AndroidManifest.xml
+
       # libmpv AAR 带有 kotlinx.serialization / coroutines 依赖，R8 在部分
       # Gradle 版本上会误判缺失类。关闭 release 混淆，优先保证出包可用。
       - name: Disable R8 minify
@@ -105,6 +123,19 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks debug.jks --ks-pass pass:android --key-pass pass:android \
             --out MisaTV-Rust-arm64.apk "$UNSIGNED"
+
+      # 验证构建防覆盖：确认最终 APK 里明文流量已放行、OkHttp 已进 dex。
+      - name: Verify APK requirements
+        run: |
+          AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          echo '=== usesCleartextTraffic ==='
+          $AAPT2 dump xmltree --file AndroidManifest.xml MisaTV-Rust-arm64.apk | grep -i usesCleartextTraffic
+          $AAPT2 dump xmltree --file AndroidManifest.xml MisaTV-Rust-arm64.apk | grep -qi 'usesCleartextTraffic.*=true' \
+            || { echo 'ERROR: usesCleartextTraffic 未生效'; exit 1; }
+          echo '=== okhttp3 in dex ==='
+          DEX=$(unzip -p MisaTV-Rust-arm64.apk classes.dex)
+          echo "$DEX" | grep -qa 'Lokhttp3/' || { echo 'ERROR: okhttp3 未进 dex'; exit 1; }
+          echo 'verify OK'
 
       - name: Locate APK
         id: apk
