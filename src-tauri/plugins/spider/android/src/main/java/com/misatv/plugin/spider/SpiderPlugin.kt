@@ -37,7 +37,7 @@ class SyncDriveArgs {
  * Tauri Android 桥：TVBox/CatVod DEX 蜘蛛运行器。
  *
  * 上游 yagami-hue/MisaTV 的方法通道等价实现：用 ART 的 DexClassLoader 直接加载
- * 加固壳 JAR（classes.dex + assets/*.so + assets/*.guard），System.load 原生库解密
+ * 加固壳 JAR（classes.dex + assets 目录下的 .so 与 .guard 文件），System.load 原生库解密
  * guard 得到真实蜘蛛，反射调用 home/category/detail/search/player；
  * 进程内起最小 HTTP server 转发壳返回的 127.0.0.1 取流地址。
  */
@@ -51,7 +51,15 @@ class SpiderPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun respond(invoke: Invoke, map: Map<String, Any?>) {
         val obj = JSObject()
-        map.forEach { (k, v) -> if (v != null) obj.put(k, v) }
+        for ((k, v) in map) {
+            when (v) {
+                is String -> obj.put(k, v)
+                is Boolean -> obj.put(k, v)
+                is Number -> obj.put(k, v)
+                null -> {}
+                else -> obj.put(k, v.toString())
+            }
+        }
         invoke.resolve(obj)
     }
 

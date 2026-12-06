@@ -23,7 +23,7 @@ import java.util.zip.ZipFile
 /**
  * Android 版 TVBox/CatVod 蜘蛛运行器（移植自上游 yagami-hue/MisaTV 的 SpiderHostPlugin.kt）。
  *
- * 加固壳 JAR 结构：classes.dex（转发 stub）+ assets/wexguard_v7|v8.so（native 解密）+ assets/*.guard（加密真实实现）。
+ * 加固壳 JAR 结构：classes.dex（转发 stub）+ assets/wexguard_v7|v8.so（native 解密）+ assets 目录下的 .guard 文件（加密真实实现）。
  * 流程：System.load .so → Init.init(Application) 触发 native 解密 guard → DexClassLoader 加载真实蜘蛛 → 反射调用。
  */
 internal class SpiderHost(private val activity: Activity) {
