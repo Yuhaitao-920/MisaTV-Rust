@@ -564,3 +564,72 @@ input { outline: none; }
 .lib-row__progress > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .lib-row__del { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; color: var(--text-faint); font-size: 12px; background: none; border: 0; }
 .lib-row__del:hover { background: var(--accent-soft); color: var(--danger); }
+
+/* ============================================================
+   搜索页（对齐上游 search_page.dart）
+   ============================================================ */
+.search-head { padding: 8px 2px 12px; }
+.search-head__title { font-family: var(--font-title); font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+.search-head__hint { font-size: 11px; color: var(--text-faint); margin-top: 4px; }
+.search-field {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--card); border: 1px solid var(--divider);
+  border-radius: 14px; padding: 0 14px; height: 48px;
+}
+.search-field:focus-within { border-color: var(--accent); }
+.search-field svg { width: 18px; height: 18px; color: var(--text-faint); flex: 0 0 auto; }
+.search-field input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 14px; color: var(--text); }
+.search-field input::placeholder { color: var(--text-faint); }
+.search-field__clear {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--card-2); color: var(--text-faint); font-size: 12px;
+  opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+.search-field__clear.is-visible { opacity: 1; pointer-events: auto; }
+.search-recent { padding-top: 16px; }
+.section-title--row { justify-content: space-between; margin-bottom: 10px; }
+.link-btn { background: none; border: 0; color: var(--accent); font-size: 11px; font-weight: 600; }
+.search-recent__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip--soft { background: color-mix(in srgb, var(--accent) 10%, transparent); border: 0; color: var(--accent); font-weight: 600; }
+.empty--guide { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46vh; }
+.empty__icon { width: 52px; height: 52px; margin-bottom: 16px; color: var(--text-faint); opacity: .5; }
+.empty__icon svg { width: 100%; height: 100%; }
+.empty__title { font-size: 16px; font-weight: 700; color: var(--text-dim); }
+.empty__msg { font-size: 12px; color: var(--text-faint); margin-top: 8px; line-height: 1.7; max-width: 280px; }
+
+/* ============================================================
+   直播页（对齐上游 live_page.dart 手机端）
+   ============================================================ */
+.live-groups { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 14px; scrollbar-width: none; }
+.live-groups::-webkit-scrollbar { display: none; }
+.live-groups .chip { flex: 0 0 auto; }
+.live-group__count { opacity: .6; font-size: 11px; margin-left: 2px; }
+.live-grid-wrap { padding-bottom: 12px; }
+.live-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 720px) { .live-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.live-tile {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-width: 0; height: 74px; padding: 12px 14px;
+  background: var(--card); border: 1px solid var(--divider); border-radius: 14px;
+  color: var(--text); text-align: left; transition: transform .16s, border-color .16s;
+}
+.live-tile:active { transform: scale(.97); }
+.live-tile:hover { border-color: var(--accent); }
+.live-tile__name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.live-tile__sub { font-size: 10px; color: var(--text-faint); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.live-tile__play { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--accent); opacity: .7; }
+.live-tile { position: relative; }
+.live-tile__play svg { width: 100%; height: 100%; }
+
+/* ============================================================
+   详情页增强（对齐上游 detail_page.dart：线路切换 / 选集标题 / 集名）
+   ============================================================ */
+.detail-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+.detail-tags .detail-tag { margin-right: 0; }
+.panel__title--row { display: flex; align-items: baseline; justify-content: space-between; }
+.panel__title--row small { font-size: 11px; font-weight: 500; color: var(--text-faint); }
+.detail-lines { padding-bottom: 12px; }
+.detail-epname { font-size: 11px; color: var(--text-faint); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

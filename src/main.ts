@@ -514,6 +514,7 @@ async function renderTab() {
         await store.init();
         showToast('收藏状态已更新');
       },
+      currentVod,
     );
     return;
   }
@@ -576,7 +577,10 @@ async function renderTab() {
       break;
     }
     case 'search':
-      host.innerHTML = renderSearch(store.state?.searchHistory ?? []);
+      host.innerHTML = renderSearch(
+        store.state?.searchHistory ?? [],
+        (store.state?.siteConfigs ?? []).filter((s) => s.enabled !== false).length,
+      );
       bindSearch(host, {
         openDetail: (vod) => openDetail(vod.id, vod.name, vod),
         onSearch: async (keyword) => {
