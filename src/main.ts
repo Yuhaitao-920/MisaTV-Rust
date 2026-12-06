@@ -46,6 +46,7 @@ let overlay: 'none' | 'detail' | 'player' = 'none';
 let currentTitle = '';
 let currentVod: Vod | null = null;
 let currentPlayUrl = '';
+let currentPlayHeaders: Record<string, string> = {};
 let currentEpisodes: Array<{ name: string; url: string }> = [];
 /** 当前页面影片列表，供打开详情时取回完整 Vod（含 source）。 */
 let listCache: Vod[] = [];
@@ -517,6 +518,7 @@ async function renderTab() {
       vod: currentVod,
       settings: store.state?.settings,
       episodes: currentEpisodes,
+      headers: currentPlayHeaders,
       onBack: () => goBack(),
       onPlayNext: (idx) => playEpisode(idx),
     });
@@ -527,6 +529,7 @@ async function renderTab() {
       vod: currentVod,
       settings: store.state?.settings,
       episodes: currentEpisodes,
+      headers: currentPlayHeaders,
       onBack: () => goBack(),
       onPlayNext: (idx) => playEpisode(idx),
     });
@@ -788,6 +791,31 @@ function isDirectUrl(url: string): boolean {
   return /^(https?:\/\/|magnet:|\/|file:)/i.test(url);
 }
 
+/** 把 TVBox 的 header 字符串（JSON 或 "k:v,k:v"）解析为请求头字典。 */
+function parsePlayHeaders(raw?: string): Record<string, string> {
+  if (!raw) return {};
+  const trimmed = raw.trim();
+  if (!trimmed) return {};
+  try {
+    if (trimmed.startsWith('{')) {
+      const obj = JSON.parse(trimmed);
+      if (obj && typeof obj === 'object') {
+        return Object.fromEntries(
+          Object.entries(obj).map(([k, v]) => [k, String(v)]),
+        );
+      }
+    }
+  } catch {
+    // 不是 JSON，回退到逗号分隔格式
+  }
+  const out: Record<string, string> = {};
+  for (const pair of trimmed.split(/[&,]/)) {
+    const idx = pair.indexOf(':');
+    if (idx > 0) out[pair.slice(0, idx).trim()] = pair.slice(idx + 1).trim();
+  }
+  return out;
+}
+
 /**
  * 进入播放器前解析地址：蜘蛛站点返回的选集地址可能是内部 id，
  * 需要 playerContent 换成真实直链。解析失败时仍用原地址尝试播放。
@@ -795,6 +823,7 @@ function isDirectUrl(url: string): boolean {
 async function enterPlayer(title: string, url: string) {
   currentTitle = title;
   currentPlayUrl = url;
+  currentPlayHeaders = {};
   if (!currentEpisodes.length) currentEpisodes = [];
 
   const key = siteKeyOf(currentVod?.source);
@@ -803,6 +832,7 @@ async function enterPlayer(title: string, url: string) {
     try {
       const resolved = await resolvePlay(key, flag, url);
       if (resolved?.url) currentPlayUrl = resolved.url;
+      currentPlayHeaders = parsePlayHeaders(resolved?.header);
     } catch {
       // 解析失败保留原地址
     }

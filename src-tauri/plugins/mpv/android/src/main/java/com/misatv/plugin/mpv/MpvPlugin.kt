@@ -1,6 +1,7 @@
 package com.misatv.plugin.mpv
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.view.Surface
@@ -67,6 +68,8 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun create(invoke: Invoke) {
         try {
+            // 播放器以横屏呈现（对齐上游 MisaTV 播放体验）；退出时由 destroy 恢复。
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             if (player == null) {
                 val config = MpvConfiguration(
                     playerName = "misatv",
@@ -176,6 +179,7 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
             surfaceView = null
             player?.release()
             player = null
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             invoke.resolve()
         } catch (e: Throwable) {
             invoke.reject(e.message)

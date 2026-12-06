@@ -83,6 +83,28 @@ jobs:
           PY
           grep -n 'usesCleartextTraffic' src-tauri/gen/android/app/src/main/AndroidManifest.xml
 
+      # 播放器进入时切换横屏；若 Activity 未声明 configChanges，旋转会重建
+      # WebView 导致播放中断。确保 orientation/screenSize 等变化不重建 Activity。
+      - name: Keep activity on screen rotation
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'src-tauri/gen/android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          needed = 'orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode'
+          m = re.search(r'android:configChanges="([^"]*)"', s)
+          if m:
+              cur = [x for x in m.group(1).split('|') if x]
+              for flag in needed.split('|'):
+                  if flag not in cur:
+                      cur.append(flag)
+              s = s.replace(m.group(0), 'android:configChanges="' + '|'.join(cur) + '"')
+          else:
+              s = s.replace('<activity', '<activity android:configChanges="' + needed + '"', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          grep -n 'configChanges' src-tauri/gen/android/app/src/main/AndroidManifest.xml
+
       # libmpv AAR 带有 kotlinx.serialization / coroutines 依赖，R8 在部分
       # Gradle 版本上会误判缺失类。关闭 release 混淆，优先保证出包可用。
       - name: Disable R8 minify

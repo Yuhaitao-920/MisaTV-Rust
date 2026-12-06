@@ -7,6 +7,13 @@ const COMMANDS: &[&str] = &[
     "set_rate",
     "set_volume",
     "destroy",
+    "get_state",
+    "get_property",
+    "set_property",
+    "tracks",
+    "select_track",
+    "add_subtitle",
+    "screenshot",
 ];
 
 fn main() {

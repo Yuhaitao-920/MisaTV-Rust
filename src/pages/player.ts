@@ -1,5 +1,5 @@
 import { icons } from '../components/icons';
-import { mpv, recordHistory, type TrackInfo, type Vod, type AppSettings, defaultSettings } from '../api';
+import { mpv, openExternal, recordHistory, type TrackInfo, type Vod, type AppSettings, defaultSettings } from '../api';
 
 export interface PlayerContext {
   title: string;
@@ -8,6 +8,8 @@ export interface PlayerContext {
   settings?: AppSettings;
   /** 选集列表：名称 -> 播放直链 */
   episodes?: Array<{ name: string; url: string }>;
+  /** 播放地址需要的请求头（部分站点鉴权必需） */
+  headers?: Record<string, string>;
   onBack: () => void;
   onPlayNext?: (index: number) => void;
 }
@@ -407,7 +409,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     page.dataset.ready = 'true';
     document.body.style.background = 'transparent';
     if (ctx.url) {
-      await mpv.loadFile(ctx.url).catch(() => {});
+      await mpv.loadFile(ctx.url, ctx.headers).catch(() => {});
       started = true;
     }
     applyAspect();
@@ -416,8 +418,23 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     setPlayingIcon();
     showControls();
     void tick();
-  } catch {
-    surface.querySelector<HTMLElement>('.player-surface__placeholder')!.textContent = '播放器插件不可用（预览环境）';
+  } catch (e) {
+    // 展示真实错误，避免用“预览环境”掩盖原生播放器故障；同时提供系统播放器降级。
+    const detail = e instanceof Error ? e.message : String(e);
+    const placeholder = surface.querySelector<HTMLElement>('.player-surface__placeholder')!;
+    placeholder.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;max-width:420px;text-align:center">
+        <div style="font-size:15px;font-weight:700">播放器初始化失败</div>
+        <div style="font-size:12px;opacity:.72;line-height:1.6;word-break:break-all">${esc(detail || '未知错误')}</div>
+        ${ctx.url
+          ? '<button class="btn-primary" id="btn-fallback-external" style="pointer-events:auto">使用系统播放器打开</button>'
+          : '<div style="font-size:12px;opacity:.6">暂无可用播放地址</div>'}
+      </div>`;
+    placeholder.style.pointerEvents = 'auto';
+    root.querySelector('#btn-fallback-external')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      void openExternal(ctx.url);
+    });
   }
 
   // 清理函数挂到 page，供 goBack 调用
