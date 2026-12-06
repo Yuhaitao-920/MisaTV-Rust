@@ -27,6 +27,10 @@ pub fn run() {
             commands::toggle_favorite,
             commands::record_history,
             commands::clear_history,
+            commands::record_search,
+            commands::clear_search_history,
+            commands::export_backup,
+            commands::import_backup,
             commands::import_live,
         ])
         .run(tauri::generate_context!())

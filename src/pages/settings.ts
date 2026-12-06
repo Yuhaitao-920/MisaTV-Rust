@@ -1,68 +1,99 @@
-const groups = [
-  {
-    title: '订阅',
-    items: [
-      { label: '导入 TVBox JSON / 本地包', value: '' },
-      { label: '站点体检', value: '' },
-      { label: '墓碑与本地新增源', value: '' },
-    ],
-  },
-  {
-    title: '外观',
-    items: [
-      { label: '主题', value: '深色' },
-      { label: '主题色', value: '浅绿' },
-      { label: '沉浸观影模式', value: '关闭' },
-    ],
-  },
-  {
-    title: '播放',
-    items: [
-      { label: '播放器', value: 'libmpv' },
-      { label: '进度记忆', value: '开启' },
-      { label: '自动连播', value: '开启' },
-      { label: '倍速 / 画面比例', value: '' },
-    ],
-  },
-  {
-    title: '数据',
-    items: [
-      { label: '备份导出', value: '' },
-      { label: '备份导入', value: '' },
-      { label: '关于与免责声明', value: '' },
-    ],
-  },
-];
+import type { AppSettings } from '../api';
+import { defaultSettings } from '../api';
 
-export function renderSettings(onImport?: () => void): string {
+export interface SettingsHandlers {
+  onImport?: () => void;
+  onTheme?: () => void;
+  onBackupExport?: () => void;
+  onBackupImport?: () => void;
+  onSiteCheck?: () => void;
+  onTombstone?: () => void;
+  onAbout?: () => void;
+  onSetting?: (key: keyof AppSettings, value: boolean | string | number) => void;
+}
+
+function toggleRow(key: keyof AppSettings, label: string, on: boolean, hint = ''): string {
   return `
-    <div class="page" id="page-settings">
-      <div class="topbar"><div class="topbar__brand">设置</div></div>
-      ${groups
-        .map(
-          (g) => `
-          <div class="panel setting-group">
-            <div class="panel__title">${g.title}</div>
-            ${g.items
-              .map(
-                (i) => `
-                <div class="setting-item" ${g.title === '订阅' && i.label.startsWith('导入') ? 'data-import' : ''} ${i.label === '主题' ? 'data-theme-toggle' : ''}>
-                  <span class="setting-item__label">${i.label}</span>
-                  ${i.value ? `<span class="setting-item__value">${i.value}</span>` : ''}
-                </div>`,
-              )
-              .join('')}
-          </div>`,
-        )
-        .join('')}
-      <div class="empty">当前为设置页骨架，分组与顺序对齐上游；具体项将在阶段 3 接入持久化。</div>
+    <div class="setting-item setting-item--toggle" data-setting="${key}" data-type="bool">
+      <span class="setting-item__label">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+      <span class="switch ${on ? 'is-on' : ''}"><span class="switch__knob"></span></span>
     </div>`;
 }
 
-export function bindSettings(
-  root: HTMLElement,
-  handlers: { onImport?: () => void; onTheme?: () => void } = {},
-) {
-  root.querySelector('[data-import]')?.addEventListener('click', () => handlers.onImport?.());
-  root.querySelector('[data-theme-toggle]')?.addEventListener('click', () => handlers.onTheme?.());
+function valueRow(key: keyof AppSettings, label: string, value: string): string {
+  return `
+    <div class="setting-item" data-setting="${key}" data-type="value">
+      <span class="setting-item__label">${label}</span>
+      <span class="setting-item__value">${value}</span>
+    </div>`;
+}
+
+export function renderSettings(settings?: AppSettings, theme = 'dark'): string {
+  const s = settings ?? defaultSettings;
+  return `
+    <div class="page" id="page-settings">
+      <div class="topbar"><div class="topbar__brand">设置</div></div>
+
+      <div class="panel setting-group">
+        <div class="panel__title">订阅</div>
+        <div class="setting-item" data-action="import"><span class="setting-item__label">导入 TVBox JSON / 本地包</span><span class="setting-item__value">›</span></div>
+        <div class="setting-item" data-action="site-check"><span class="setting-item__label">站点体检</span><span class="setting-item__value">›</span></div>
+        <div class="setting-item" data-action="tombstone"><span class="setting-item__label">墓碑与本地新增源</span><span class="setting-item__value">›</span></div>
+      </div>
+
+      <div class="panel setting-group">
+        <div class="panel__title">外观</div>
+        <div class="setting-item" data-action="theme"><span class="setting-item__label">主题</span><span class="setting-item__value">${{ light: '浅色', dark: '深色', system: '跟随系统' }[theme] ?? '深色'}</span></div>
+        <div class="setting-item" data-action="seed"><span class="setting-item__label">主题色</span><span class="setting-item__value">浅绿 ›</span></div>
+        ${toggleRow('immersiveMode', '沉浸观影模式', s.immersiveMode, '播放时隐藏状态栏')}
+        ${valueRow('homeColumns', '首页列数', `${s.homeColumns} 列`)}
+      </div>
+
+      <div class="panel setting-group">
+        <div class="panel__title">播放</div>
+        ${valueRow('player', '播放器', s.player)}
+        ${toggleRow('progressMemory', '进度记忆', s.progressMemory)}
+        ${toggleRow('autoPlay', '自动连播', s.autoPlay)}
+        ${valueRow('defaultRate', '默认倍速', `${s.defaultRate.toFixed(2).replace(/0$/, '')}×`)}
+        ${valueRow('aspectRatio', '画面比例', s.aspectRatio)}
+        ${toggleRow('danmakuEnabled', '弹幕', s.danmakuEnabled)}
+        ${valueRow('danmakuSize', '弹幕字号', `${Math.round(s.danmakuSize * 100)}%`)}
+        ${valueRow('danmakuOpacity', '弹幕透明度', `${Math.round(s.danmakuOpacity * 100)}%`)}
+      </div>
+
+      <div class="panel setting-group">
+        <div class="panel__title">数据</div>
+        <div class="setting-item" data-action="backup-export"><span class="setting-item__label">备份导出</span><span class="setting-item__value">›</span></div>
+        <div class="setting-item" data-action="backup-import"><span class="setting-item__label">备份导入</span><span class="setting-item__value">›</span></div>
+        <div class="setting-item" data-action="about"><span class="setting-item__label">关于与免责声明</span><span class="setting-item__value">›</span></div>
+      </div>
+      <div class="empty">设置实时保存于本机，重启后保持。</div>
+    </div>`;
+}
+
+export function bindSettings(root: HTMLElement, handlers: SettingsHandlers = {}) {
+  const action = (name: string, fn?: () => void) =>
+    root.querySelector(`[data-action="${name}"]`)?.addEventListener('click', () => fn?.());
+  action('import', handlers.onImport);
+  action('site-check', handlers.onSiteCheck);
+  action('tombstone', handlers.onTombstone);
+  action('theme', handlers.onTheme);
+  action('backup-export', handlers.onBackupExport);
+  action('backup-import', handlers.onBackupImport);
+  action('about', handlers.onAbout);
+
+  root.querySelectorAll<HTMLElement>('[data-setting]').forEach((row) => {
+    row.addEventListener('click', () => {
+      const key = row.dataset.setting as keyof AppSettings;
+      const type = row.dataset.type;
+      if (type === 'bool') {
+        const sw = row.querySelector<HTMLElement>('.switch');
+        const on = !sw?.classList.contains('is-on');
+        sw?.classList.toggle('is-on', on);
+        handlers.onSetting?.(key, on);
+      } else {
+        handlers.onSetting?.(key, '');
+      }
+    });
+  });
 }

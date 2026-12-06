@@ -44,6 +44,19 @@ export interface VodList {
   pageCount: number;
 }
 
+export interface AppSettings {
+  progressMemory: boolean;
+  autoPlay: boolean;
+  immersiveMode: boolean;
+  danmakuEnabled: boolean;
+  danmakuSize: number;
+  danmakuOpacity: number;
+  player: string;
+  aspectRatio: string;
+  defaultRate: number;
+  homeColumns: number;
+}
+
 export interface AppState {
   eulaAccepted: boolean;
   theme: 'light' | 'dark' | 'system';
@@ -53,7 +66,22 @@ export interface AppState {
   liveChannels?: LiveChannel[];
   history: Array<{ id: string; title: string; cover?: string; progress: number }>;
   favorites: Array<{ id: string; title: string; cover?: string }>;
+  searchHistory?: string[];
+  settings?: AppSettings;
 }
+
+export const defaultSettings: AppSettings = {
+  progressMemory: true,
+  autoPlay: true,
+  immersiveMode: false,
+  danmakuEnabled: true,
+  danmakuSize: 1,
+  danmakuOpacity: 1,
+  player: 'libmpv',
+  aspectRatio: '默认',
+  defaultRate: 1,
+  homeColumns: 3,
+};
 
 const fallback: AppState = {
   eulaAccepted: false,
@@ -131,6 +159,22 @@ export async function recordHistory(vod: Vod, progress = 0): Promise<void> {
 
 export async function clearHistory(): Promise<void> {
   await invoke('clear_history');
+}
+
+export async function recordSearch(keyword: string): Promise<void> {
+  await invoke('record_search', { keyword }).catch(() => {});
+}
+
+export async function clearSearchHistory(): Promise<void> {
+  await invoke('clear_search_history').catch(() => {});
+}
+
+export async function exportBackup(): Promise<string> {
+  return invoke<string>('export_backup');
+}
+
+export async function importBackup(json: string): Promise<number> {
+  return invoke<number>('import_backup', { json });
 }
 
 export interface MpvHandle {

@@ -112,6 +112,45 @@ pub fn clear_history(store: State<'_, StateStore>) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn record_search(store: State<'_, StateStore>, keyword: String) -> Result<(), String> {
+    let keyword = keyword.trim().to_string();
+    if keyword.is_empty() {
+        return Ok(());
+    }
+    let mut next = store.snapshot();
+    next.search_history.retain(|k| k != &keyword);
+    next.search_history.insert(0, keyword);
+    next.search_history.truncate(50);
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn clear_search_history(store: State<'_, StateStore>) -> Result<(), String> {
+    let mut next = store.snapshot();
+    next.search_history.clear();
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(())
+}
+
+/// 导出完整状态为 JSON 备份（包含站点、收藏、历史、设置）。
+#[tauri::command]
+pub fn export_backup(store: State<'_, StateStore>) -> Result<String, String> {
+    serde_json::to_string_pretty(&store.snapshot()).map_err(|e| e.to_string())
+}
+
+/// 从 JSON 备份恢复状态；仅覆盖已知字段，未知字段忽略。
+#[tauri::command]
+pub fn import_backup(store: State<'_, StateStore>, json: String) -> Result<usize, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(&json).map_err(|e| format!("备份 JSON 解析失败: {e}"))?;
+    let _: AppState = serde_json::from_value(value.clone())
+        .map_err(|e| format!("备份结构不兼容: {e}"))?;
+    store.patch(value)?;
+    Ok(1)
+}
+
+#[tauri::command]
 pub fn list_sites(store: State<'_, StateStore>) -> Vec<SiteConfig> {
     store
         .snapshot()

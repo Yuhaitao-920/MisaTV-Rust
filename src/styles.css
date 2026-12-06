@@ -141,6 +141,7 @@ input { outline: none; }
 }
 .chip.is-active { background: var(--accent-strong); color: var(--text); }
 .chip--filter { margin-left: auto; }
+.chip--ghost { opacity: .6; }
 
 /* ---------- 海报流 ---------- */
 .poster-grid {
@@ -313,7 +314,9 @@ input { outline: none; }
 }
 .setting-item:last-child { border-bottom: 0; }
 .setting-item__label { flex: 1; font-size: 13px; }
+.setting-item__label small { display: block; font-size: 10px; color: var(--text-faint); margin-top: 3px; }
 .setting-item__value { font-size: 12px; color: var(--text-faint); }
+.setting-item--toggle { cursor: pointer; }
 .switch { width: 42px; height: 24px; border-radius: 999px; background: var(--outline); position: relative; }
 .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .switch.is-on { background: var(--accent); }

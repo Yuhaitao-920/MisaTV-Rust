@@ -1,11 +1,16 @@
 import './styles.css';
 import {
   acceptEula,
+  clearSearchHistory,
+  exportBackup,
   fetchHome,
+  importBackup,
   importLive,
   importSubscription,
   recordHistory,
+  recordSearch,
   toggleFavorite,
+  type AppSettings,
   type Vod,
   type VodList,
 } from './api';
@@ -126,6 +131,51 @@ function showToast(message: string) {
   setTimeout(() => el.remove(), 2600);
 }
 
+function renderBackupDialog(json: string) {
+  const el = document.createElement('div');
+  el.className = 'overlay';
+  el.innerHTML = `
+    <div class="dialog">
+      <h2>备份导出</h2>
+      <p>复制下方 JSON 并妥善保存。它包含站点、收藏、历史与设置，不含任何影视内容。</p>
+      <textarea id="backup-text" readonly style="width:100%;height:220px;background:var(--card-2);color:var(--text);border:1px solid var(--divider);border-radius:14px;padding:12px;font-size:11px;font-family:monospace">${escapeHtml(json)}</textarea>
+      <div class="dialog__actions">
+        <button class="btn-ghost" data-close>关闭</button>
+        <button class="btn-primary" data-copy>复制</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  el.querySelector('[data-close]')?.addEventListener('click', () => el.remove());
+  el.querySelector('[data-copy]')?.addEventListener('click', async () => {
+    const text = el.querySelector<HTMLTextAreaElement>('#backup-text')!;
+    try {
+      await navigator.clipboard.writeText(text.value);
+      showToast('已复制到剪贴板');
+    } catch {
+      text.select();
+      showToast('请手动复制选中的文本');
+    }
+  });
+}
+
+function renderAboutDialog() {
+  const el = document.createElement('div');
+  el.className = 'overlay';
+  el.innerHTML = `
+    <div class="dialog">
+      <h2>关于 MisaTV-Rust</h2>
+      <p>Rust + Tauri 2 + libmpv 实现的通用播放外壳，GPL-3.0 开源，标注上游 yagami-hue/MisaTV。</p>
+      <p>本项目不提供、不存储、不分发任何音视频内容，不内置任何影视源。所有订阅由使用者自行提供，其合法性与后果由使用者自行承担。</p>
+      <div class="dialog__actions"><button class="btn-primary" data-close>知道了</button></div>
+    </div>`;
+  document.body.appendChild(el);
+  el.querySelector('[data-close]')?.addEventListener('click', () => el.remove());
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
 function render() {
   document.documentElement.dataset.theme = store.state?.theme ?? 'dark';
   app.innerHTML = shell();
@@ -189,8 +239,19 @@ async function renderTab() {
       break;
     }
     case 'search':
-      host.innerHTML = renderSearch();
-      bindSearch(host, (vod) => openDetail(vod.id, vod.name, vod));
+      host.innerHTML = renderSearch(store.state?.searchHistory ?? []);
+      bindSearch(host, {
+        openDetail: (vod) => openDetail(vod.id, vod.name, vod),
+        onSearch: async (keyword) => {
+          await recordSearch(keyword);
+          await store.init();
+        },
+        onClearHistory: async () => {
+          await clearSearchHistory();
+          await store.init();
+          void renderTab();
+        },
+      });
       break;
     case 'live':
       host.innerHTML = renderLive(store.state);
@@ -225,12 +286,63 @@ async function renderTab() {
       bindFeatures(host);
       break;
     case 'settings':
-      host.innerHTML = renderSettings();
+      host.innerHTML = renderSettings(store.state?.settings, store.state?.theme ?? 'dark');
       bindSettings(host, {
         onImport: () => renderImportDialog(() => void renderTab()),
         onTheme: async () => {
           const current = store.state?.theme ?? 'dark';
           await store.patch({ theme: current === 'dark' ? 'light' : 'dark' });
+          void renderTab();
+        },
+        onBackupExport: async () => {
+          try {
+            const json = await exportBackup();
+            renderBackupDialog(json);
+          } catch (e) {
+            showToast(`导出失败：${String(e)}`);
+          }
+        },
+        onBackupImport: () =>
+          renderTextImportDialog(
+            '导入备份',
+            '粘贴此前导出的完整 JSON 备份，将覆盖现有站点、收藏、历史与设置。',
+            '备份 JSON',
+            async (text) => {
+              try {
+                return await importBackup(text);
+              } catch (e) {
+                throw new Error(`导入失败：${String(e)}`);
+              }
+            },
+            async () => {
+              await store.init();
+              void renderTab();
+              showToast('备份已恢复，请重启应用');
+            },
+          ),
+        onSiteCheck: () => showToast('站点体检：请在首页导入订阅后使用'),
+        onTombstone: () => showToast('墓碑源管理：在订阅中维护'),
+        onAbout: () => renderAboutDialog(),
+        onSetting: async (key, value) => {
+          if (value === '') {
+            // 值类型项：循环切换可选值
+            const s = store.state?.settings;
+            if (!s) return;
+            const next = { ...s } as unknown as Record<string, boolean | string | number>;
+            const cur = next[key as string];
+            if (key === 'homeColumns') next[key] = ((Number(cur) % 3) + 1) as number;
+            else if (key === 'defaultRate') next[key] = Number(cur) >= 2 ? 0.75 : Number(cur) + 0.25;
+            else if (key === 'aspectRatio') {
+              const opts = ['默认', '16:9', '4:3', '填充', '裁剪'];
+              next[key] = opts[(opts.indexOf(String(cur)) + 1) % opts.length];
+            } else if (key === 'danmakuSize') next[key] = Number(cur) >= 1.5 ? 0.5 : Number(cur) + 0.25;
+            else if (key === 'danmakuOpacity') next[key] = Number(cur) >= 1 ? 0.3 : Number(cur) + 0.1;
+            else if (key === 'player') next[key] = 'libmpv';
+            await store.patch({ settings: next as unknown as AppSettings });
+          } else {
+            const s = store.state?.settings ?? ({} as AppSettings);
+            await store.patch({ settings: { ...s, [key]: value } });
+          }
           void renderTab();
         },
       });

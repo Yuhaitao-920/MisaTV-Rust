@@ -16,6 +16,59 @@ pub struct AppState {
     pub history: Vec<HistoryItem>,
     #[serde(default)]
     pub favorites: Vec<FavoriteItem>,
+    #[serde(default)]
+    pub search_history: Vec<String>,
+    #[serde(default)]
+    pub settings: AppSettings,
+}
+
+/// 设置项，对齐上游设置页分组。全部带默认值，兼容旧版 state.json。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    #[serde(default = "default_true")]
+    pub progress_memory: bool,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default)]
+    pub immersive_mode: bool,
+    #[serde(default = "default_true")]
+    pub danmaku_enabled: bool,
+    #[serde(default = "default_one")]
+    pub danmaku_size: f64,
+    #[serde(default = "default_one")]
+    pub danmaku_opacity: f64,
+    #[serde(default = "default_player")]
+    pub player: String,
+    #[serde(default = "default_aspect")]
+    pub aspect_ratio: String,
+    #[serde(default = "default_one")]
+    pub default_rate: f64,
+    #[serde(default = "default_columns")]
+    pub home_columns: i32,
+}
+
+fn default_true() -> bool { true }
+fn default_one() -> f64 { 1.0 }
+fn default_player() -> String { "libmpv".into() }
+fn default_aspect() -> String { "默认".into() }
+fn default_columns() -> i32 { 3 }
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            progress_memory: true,
+            auto_play: true,
+            immersive_mode: false,
+            danmaku_enabled: true,
+            danmaku_size: 1.0,
+            danmaku_opacity: 1.0,
+            player: "libmpv".into(),
+            aspect_ratio: "默认".into(),
+            default_rate: 1.0,
+            home_columns: 3,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -126,6 +179,8 @@ impl Default for AppState {
             live_channels: Vec::new(),
             history: Vec::new(),
             favorites: Vec::new(),
+            search_history: Vec::new(),
+            settings: AppSettings::default(),
         }
     }
 }
