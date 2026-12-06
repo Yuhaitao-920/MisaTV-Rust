@@ -5,12 +5,40 @@ export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
+/** 上游 movie_quotes.dart 的离线兜底台词；点标题即可搜索片名。 */
+const movieQuotes: Array<{ line: string; title: string; keyword: string }> = [
+  { line: '你的心脏不会呐喊吗', title: '海贼王', keyword: '海贼王' },
+  { line: '人的梦想是不会结束的', title: '海贼王', keyword: '海贼王' },
+  { line: '生活就像一盒巧克力，你永远不知道下一颗是什么味道', title: '阿甘正传', keyword: '阿甘正传' },
+  { line: '希望是美好的，也许是人间至善，而美好的事物永不消逝', title: '肖申克的救赎', keyword: '肖申克的救赎' },
+  { line: '有些鸟儿是关不住的，它们的每一片羽毛都闪耀着自由的光辉', title: '肖申克的救赎', keyword: '肖申克的救赎' },
+  { line: '做人如果没有梦想，跟咸鱼有什么分别', title: '少林足球', keyword: '少林足球' },
+  { line: '我命由我不由天', title: '哪吒之魔童降世', keyword: '哪吒之魔童降世' },
+  { line: '这世上只有一种病，穷病', title: '我不是药神', keyword: '我不是药神' },
+  { line: '人生就是不断地放下，但最痛心的是，没来得及好好道别', title: '少年派的奇幻漂流', keyword: '少年派的奇幻漂流' },
+  { line: '我不知道将去何方，但我已在路上', title: '千与千寻', keyword: '千与千寻' },
+  { line: '真正的死亡是世界上再没有一个人记得你', title: '寻梦环游记', keyword: '寻梦环游记' },
+  { line: '不要让别人告诉你，你不能做什么', title: '当幸福来敲门', keyword: '当幸福来敲门' },
+  { line: '我们笑着说再见，却深知再见遥遥无期', title: '海上钢琴师', keyword: '海上钢琴师' },
+  { line: '不抛弃，不放弃', title: '士兵突击', keyword: '士兵突击' },
+  { line: '出来混，迟早要还的', title: '无间道', keyword: '无间道' },
+  { line: '不要温和地走进那个良夜', title: '星际穿越', keyword: '星际穿越' },
+];
+
+const quoteTimers = new WeakMap<HTMLElement, number>();
+
 export interface HomeRenderState {
   /** 当前选中的站点名；不传则回退到 siteNames[0]。 */
   activeSiteName?: string;
-  /** 当前选中的分类 id；不传则高亮第一个分类。 */
+  /** 当前选中的分类 id；null / 空串 = 上游的「推荐」。 */
   activeCategoryId?: string | null;
   loading?: boolean;
+  /** 是否显示台词轮换头部，对齐上游 showMovieQuotes。 */
+  showQuote?: boolean;
+  /** 档案名（默认「本地优先 · 无账号 · 无遥测」）。 */
+  profileName?: string;
+  /** 当前分类是否有筛选项；无则筛选按钮置灰。 */
+  hasFilters?: boolean;
 }
 
 export function renderHome(
@@ -19,80 +47,122 @@ export function renderHome(
   siteNames: string[],
   state: HomeRenderState = {},
 ): string {
-  const chips = categories.length ? categories : [{ id: '', name: '全部' }];
   const loading = state.loading ?? false;
-  // 高亮跟随实际选中的分类，而不是永远第一个。
-  const activeCat = state.activeCategoryId ?? chips[0]?.id ?? '';
-  const siteName = state.activeSiteName || siteNames[0] || '未导入站点';
-  const activeCatName = chips.find((c) => c.id === activeCat)?.name ?? chips[0]?.name ?? '推荐';
+  const showQuote = state.showQuote ?? true;
+  const siteName = state.activeSiteName || siteNames[0] || '未选择站点';
+  const siteCount = siteNames.length;
+  const profileName = state.profileName || '本地优先 · 无账号 · 无遥测';
+
+  // 上游 _CategoryBar 永远先给「推荐」，再列站点返回的 classes。
+  const chips: VodCategory[] = [
+    { id: '', name: '推荐' },
+    ...categories.filter((c) => c.id !== '' && c.name !== '推荐'),
+  ];
+  const activeCat = state.activeCategoryId ?? '';
+  const activeCatName = chips.find((c) => c.id === activeCat)?.name ?? '推荐';
 
   return `
-    <div class="page" id="page-home">
-      <div class="topbar">
-        <div class="topbar__brand">MisaTV</div>
-        <div class="topbar__spacer"></div>
-        <button class="icon-btn" data-action="add-source" title="添加订阅">${icons.plus}</button>
-      </div>
-
-      <div class="hero-quote">
-        轻量、本地优先的 TVBox 客户端
-        <small>导入你自备的站源与直播源，全部数据只保存在本机</small>
-      </div>
+    <div class="page page--home" id="page-home">
+      ${
+        showQuote
+          ? `<div class="home-header" data-quote-index="0">
+        <div class="home-header__icon" aria-hidden="true"></div>
+        <div class="home-header__body">
+          <button class="home-header__quote" data-quote-search title="点击搜索这部电影">
+            ${escapeHtml(movieQuotes[0].line)}——《${escapeHtml(movieQuotes[0].title)}》
+          </button>
+          <div class="home-header__profile">${escapeHtml(profileName)}</div>
+        </div>
+        <button class="icon-btn home-header__import" data-action="add-source" title="导入配置">${icons.addCircle}</button>
+      </div>`
+          : ''
+      }
 
       <div class="site-row">
         <button class="site-pill" data-action="site-manager" title="切换站点 / 管理订阅">
-          <span class="dot"></span>${escapeHtml(siteName)}
+          ${icons.dns}<span>${escapeHtml(siteName)}</span>${icons.unfold}
         </button>
-        <button class="site-count" data-action="site-manager" title="切换站点 / 管理订阅">
-          ${siteNames.length} 个可用站点
-        </button>
-      </div>
-
-      <div class="chips">
-        ${chips
-          .map(
-            (c) =>
-              `<button class="chip ${c.id === activeCat ? 'is-active' : ''}" data-category="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>`,
-          )
-          .join('')}
-        <button class="chip chip--filter" data-action="filter">${icons.filter} 筛选</button>
-      </div>
-
-      <div class="section-title">${escapeHtml(activeCatName)}${loading ? '<span class="section-loading">加载中…</span>' : ''}</div>
-      <div class="poster-grid">
-        ${vods
-          .map(
-            (m) => `
-              <button class="poster" data-id="${escapeHtml(m.id)}" data-title="${escapeHtml(m.name)}">
-                <div class="poster__cover">
-                  ${m.cover ? `<img loading="lazy" src="${escapeHtml(m.cover)}" alt="">` : ''}
-                  ${m.remarks ? `<span class="poster__badge">${escapeHtml(m.remarks)}</span>` : ''}
-                </div>
-                <div class="poster__title">${escapeHtml(m.name)}</div>
-                <div class="poster__sub">${escapeHtml(m.source ?? '')} ${escapeHtml(m.year ?? '')}</div>
-              </button>`,
-          )
-          .join('')}
-      </div>
-      ${
-        loading && !vods.length
-          ? `<div class="empty home-loading"><span class="home-loading__spinner"></span>正在加载站点，请稍候…</div>`
-          : vods.length
+        <span class="site-count">${siteCount} 个可用站点</span>
+        ${
+          showQuote
             ? ''
-            : '<div class="empty">尚未导入站源或暂无数据。请在「设置 → 订阅」中导入你自己的 TVBox JSON。</div>'
+            : `<button class="icon-btn" data-action="add-source" title="导入配置">${icons.addCircle}</button>`
+        }
+      </div>
+
+      <div class="category-bar">
+        <div class="chips">
+          ${chips
+            .map(
+              (c) =>
+                `<button class="chip ${c.id === activeCat ? 'is-active' : ''}" data-category="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>`,
+            )
+            .join('')}
+        </div>
+        <button class="filter-chip ${state.hasFilters === false ? 'is-disabled' : ''}" data-action="filter">
+          ${icons.filter}<span>筛选</span>
+        </button>
+      </div>
+
+      ${
+        loading
+          ? `<div class="loading-banner">正在加载「${escapeHtml(siteName)}」…</div>
+             <div class="poster-grid poster-grid--skeleton">
+               ${Array.from({ length: 12 }, () => '<div class="poster-skeleton"></div>').join('')}
+             </div>`
+          : vods.length
+            ? `<div class="poster-grid">
+               ${vods
+                 .map(
+                   (m) => `
+                    <button class="poster" data-id="${escapeHtml(m.id)}" data-title="${escapeHtml(m.name)}">
+                      <div class="poster__cover">
+                        ${m.cover ? `<img loading="lazy" src="${escapeHtml(m.cover)}" alt="">` : `<div class="poster__placeholder">${escapeHtml(m.name.slice(0, 1) || '?')}</div>`}
+                        <span class="poster__shade"></span>
+                        ${m.year ? `<span class="poster__year">${escapeHtml(m.year)}</span>` : ''}
+                        ${m.remarks ? `<span class="poster__badge">${escapeHtml(m.remarks)}</span>` : ''}
+                      </div>
+                      <div class="poster__title">${escapeHtml(m.name)}</div>
+                    </button>`,
+                 )
+                 .join('')}
+             </div>`
+            : `<div class="empty empty--guide">
+                 <div class="empty__icon">${icons.dns}</div>
+                 <div class="empty__title">${escapeHtml(activeCatName)}</div>
+                 <div class="empty__msg">这个站点暂时没有内容，换一个站点或分类看看</div>
+               </div>`
       }
     </div>`;
 }
 
-export function bindHome(
-  root: HTMLElement,
-  handlers: {
-    openDetail: (id: string, title: string) => void;
-    openImport: () => void;
-    onCategory: (typeId: string) => void;
-    onSiteManager?: () => void;
-  },
-) {
+export interface HomeHandlers {
+  openDetail: (id: string, title: string) => void;
+  openImport: () => void;
+  onCategory: (typeId: string) => void;
+  onSiteManager?: () => void;
+  onQuoteSearch?: (keyword: string) => void;
+  onFilter?: () => void;
+}
+
+export function bindHome(root: HTMLElement, handlers: HomeHandlers) {
+  const oldTimer = quoteTimers.get(root);
+  if (oldTimer) window.clearInterval(oldTimer);
+
+  const quoteBtn = root.querySelector<HTMLButtonElement>('[data-quote-search]');
+  if (quoteBtn) {
+    let index = 0;
+    const tick = () => {
+      index = (index + 1) % movieQuotes.length;
+      const q = movieQuotes[index];
+      quoteBtn.innerHTML = `${escapeHtml(q.line)}——《${escapeHtml(q.title)}》`;
+      quoteBtn.dataset.keyword = q.keyword;
+    };
+    quoteBtn.dataset.keyword = movieQuotes[0].keyword;
+    quoteBtn.addEventListener('click', () => handlers.onQuoteSearch?.(quoteBtn.dataset.keyword ?? ''));
+    quoteTimers.set(root, window.setInterval(tick, 12_000));
+  }
+
   root.querySelectorAll<HTMLButtonElement>('[data-category]').forEach((btn) => {
     btn.addEventListener('click', () => {
       root.querySelectorAll('[data-category]').forEach((b) => b.classList.remove('is-active'));
@@ -103,8 +173,11 @@ export function bindHome(
   root.querySelectorAll<HTMLButtonElement>('[data-title]').forEach((btn) => {
     btn.addEventListener('click', () => handlers.openDetail(btn.dataset.id ?? '', btn.dataset.title ?? ''));
   });
-  root.querySelector('[data-action="add-source"]')?.addEventListener('click', handlers.openImport);
-  root.querySelectorAll('[data-action="site-manager"]').forEach((btn) => {
+  root.querySelectorAll<HTMLButtonElement>('[data-action="add-source"]').forEach((btn) => {
+    btn.addEventListener('click', handlers.openImport);
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-action="site-manager"]').forEach((btn) => {
     btn.addEventListener('click', () => (handlers.onSiteManager ?? handlers.openImport)());
   });
+  root.querySelector('[data-action="filter"]')?.addEventListener('click', () => handlers.onFilter?.());
 }

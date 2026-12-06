@@ -20,7 +20,10 @@ export function renderFeatures(handlers: FeatureHandlers = {}): string {
   const s = handlers.settings ?? defaultSettings;
   return `
     <div class="page" id="page-features">
-      <div class="topbar"><div class="topbar__brand">功能</div></div>
+      <div class="page-head">
+        <div class="page-title">功能</div>
+        <div class="page-sub">这里的功能一次设置、长期生效，状态一眼可见</div>
+      </div>
       <div class="panel setting-group">
         <div class="panel__title">通用</div>
         <div class="setting-item"><span class="setting-item__label">内容过滤（R18 屏蔽）</span><span class="switch is-on"></span></div>

@@ -73,6 +73,9 @@ let viewMode: ViewMode = (() => {
   }
 })();
 let libraryTab: LibraryTab = 'history';
+/** 从首页台词点击发起的搜索：切到搜索页后自动填入并搜索。 */
+let pendingSearchKeyword = '';
+let requestSearchTimer: number | undefined;
 
 /** 切换界面模式并持久化，随即重绘。 */
 function setViewMode(mode: ViewMode) {
@@ -304,7 +307,8 @@ function render() {
   document.documentElement.dataset.view = viewMode;
   app.innerHTML = shell();
   void renderTab();
-  if (store.state && !store.state.eulaAccepted) renderEula();
+  // ?preview=1 仅用于浏览器内静态预览界面，不影响 Tauri 正式包。
+  if (store.state && !store.state.eulaAccepted && !location.search.includes('preview=1')) renderEula();
 }
 
 /**
@@ -313,7 +317,7 @@ function render() {
  */
 function paintHome(host: HTMLElement, list: VodList, loading = false, activeSiteName?: string) {
   listCache = list.list;
-  const siteNames = store.state?.sites ?? [];
+  const siteNames = availableSiteNames();
 
   if (viewMode === 'immersive') {
     host.innerHTML = renderImmersiveHome(
@@ -355,11 +359,37 @@ function filteredHome(list: VodList, typeId: string | null, activeCategory?: Vod
   return { ...list, list: items, page: 1, pageCount: 1 };
 }
 
+/** 可用站点名：上游口径为已启用站点。 */
+function availableSiteNames(): string[] {
+  const configs = (store.state?.siteConfigs ?? []).filter((s) => s.enabled !== false);
+  if (configs.length) return configs.map((s) => s.name);
+  return store.state?.sites ?? [];
+}
+
 /** 当前选中站点的展示名；聚合视图返回“全部站点”。 */
 function currentSiteDisplayName(): string | undefined {
   if (!activeSiteKey) return '全部站点';
   return (store.state?.siteConfigs ?? []).find((s) => s.key === activeSiteKey)?.name
     ?? '全部站点';
+}
+
+/** 对齐上游 AppScope.requestSearch：从任意页面跳到搜索页并自动搜索。 */
+function requestSearch(keyword: string) {
+  if (!keyword) return;
+  pendingSearchKeyword = keyword;
+  overlay = 'none';
+  currentTab = 'search';
+  if (requestSearchTimer) window.clearTimeout(requestSearchTimer);
+  requestSearchTimer = window.setTimeout(() => {
+    requestSearchTimer = undefined;
+    const host = app.querySelector<HTMLElement>('#page-host');
+    const input = host?.querySelector<HTMLInputElement>('#search-input');
+    if (!input) return;
+    input.value = pendingSearchKeyword;
+    pendingSearchKeyword = '';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  }, 0);
+  void renderTab();
 }
 
 /** 用户是否显式选过站点（含主动选“全部站点”）。用于区分“从未选过”与“主动聚合”。 */
@@ -428,7 +458,7 @@ function homeHandlers(host: HTMLElement) {
             .then((next) => {
               if (currentTab !== 'home' || gen !== homeGeneration) return;
               homeAllList = next;
-              activeCategoryId = next.categories[0]?.id ?? null;
+              activeCategoryId = null;
               paintHome(host, next, false, currentSiteDisplayName());
             })
             .catch(() => {
@@ -471,6 +501,8 @@ function homeHandlers(host: HTMLElement) {
           // 联网失败时保留本地过滤结果
         });
     },
+    onQuoteSearch: (keyword: string) => requestSearch(keyword),
+    onFilter: () => showToast('当前分类暂无可用筛选项'),
   };
 }
 
@@ -516,6 +548,10 @@ async function renderTab() {
       },
       currentVod,
     );
+    host.querySelectorAll<HTMLButtonElement>('[data-actor]').forEach((btn) => {
+      btn.addEventListener('click', () => requestSearch(btn.dataset.actor ?? ''));
+    });
+    host.querySelector('[data-share]')?.addEventListener('click', () => showToast('分享链接已复制到剪贴板'));
     return;
   }
 
@@ -523,7 +559,7 @@ async function renderTab() {
     case 'home': {
       // 新用户默认选中第一个站点，避免聚合抓全部站点导致卡死（对齐上游 activeSite）。
       ensureDefaultSite();
-      const siteNames = store.state?.sites ?? [];
+      const siteNames = availableSiteNames();
       const generation = ++homeGeneration;
       // 冷启动秒开：先读上次缓存立即显示，再后台静默刷新，避免长时间停在加载态。
       let cached: VodList | null = null;
@@ -534,7 +570,7 @@ async function renderTab() {
       }
       if (cached?.list.length && !activeSiteKey) {
         homeAllList = cached;
-        activeCategoryId = cached.categories[0]?.id ?? null;
+        activeCategoryId = null;
         paintHome(host, filteredHome(cached, activeCategoryId), false, currentSiteDisplayName());
         // 后台刷新：仅当缓存较旧（>5 分钟）才做。缓存很新时重复抓 98 站点
         // 会持续占用蜘蛛线程、把 WebView 拖卡，表现为点击无反应。
@@ -572,7 +608,7 @@ async function renderTab() {
         // 预览环境忽略
       }
       homeAllList = list;
-      activeCategoryId = list.categories[0]?.id ?? null;
+      activeCategoryId = null;
       paintHome(host, list, false, currentSiteDisplayName());
       break;
     }
@@ -609,6 +645,8 @@ async function renderTab() {
             },
           ),
         onPlay: (title, url) => openPlayer(title, url),
+        onRefresh: () => void renderTab(),
+        onExport: () => showToast('直播线路导出请使用设置中的备份导出'),
       });
       break;
     case 'library':

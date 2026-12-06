@@ -35,7 +35,13 @@ export function renderSettings(settings?: AppSettings, theme = 'dark', viewMode 
   const s = settings ?? defaultSettings;
   return `
     <div class="page" id="page-settings">
-      <div class="topbar"><div class="topbar__brand">设置</div></div>
+      <div class="page-head">
+        <div>
+          <div class="page-title">设置</div>
+          <div class="page-sub">所有数据都只保存在这台设备上</div>
+        </div>
+        <button class="btn-ghost" data-action="import">导入源</button>
+      </div>
 
       <div class="panel setting-group">
         <div class="panel__title">订阅</div>
@@ -78,7 +84,7 @@ export function renderSettings(settings?: AppSettings, theme = 'dark', viewMode 
 
 export function bindSettings(root: HTMLElement, handlers: SettingsHandlers = {}) {
   const action = (name: string, fn?: () => void) =>
-    root.querySelector(`[data-action="${name}"]`)?.addEventListener('click', () => fn?.());
+    root.querySelectorAll(`[data-action="${name}"]`).forEach((el) => el.addEventListener('click', () => fn?.()));
   action('import', handlers.onImport);
   action('site-check', handlers.onSiteCheck);
   action('tombstone', handlers.onTombstone);

@@ -12,7 +12,7 @@ export function renderSearch(history: string[] = [], siteCount = 0): string {
       </div>
       <div class="search-field">
         ${icons.search}
-        <input id="search-input" type="search" placeholder="搜索电影、剧集、动漫…" autocomplete="off" />
+        <input id="search-input" type="search" placeholder="搜索电影、剧集、动漫…；@ 指定站点，year:/type:/area: 过滤，-词 排除" autocomplete="off" />
         <button class="search-field__clear" id="search-clear" title="清空" aria-label="清空">✕</button>
       </div>
       ${
@@ -76,9 +76,37 @@ export function bindSearch(root: HTMLElement, handlers: SearchHandlers) {
     results.innerHTML = '<div class="empty"><span class="home-loading__spinner"></span>搜索中…</div>';
     try {
       const list = await searchVods(keyword);
-      results.innerHTML = list.length
-        ? `<div class="section-title">找到 ${list.length} 个结果</div><div class="poster-grid">${list.map(resultCard).join('')}</div>`
-        : '<div class="empty empty--guide"><div class="empty__title">没有找到相关内容</div><div class="empty__msg">试试更短的关键词，或检查站点是否可用</div></div>';
+      if (list.length) {
+        const grouped = new Map<string, Vod[]>();
+        for (const v of list) {
+          const key = v.source || '未知来源';
+          grouped.set(key, [...(grouped.get(key) ?? []), v]);
+        }
+        const filters = `
+          <div class="search-source-filters">
+            <button class="chip is-active" data-search-source="">全部 ${list.length}</button>
+            ${Array.from(grouped.entries())
+              .map(
+                ([name, items]) =>
+                  `<button class="chip" data-search-source="${escapeHtml(name)}">${escapeHtml(name)} ${items.length}</button>`,
+              )
+              .join('')}
+          </div>`;
+        results.innerHTML = `<div class="section-title">找到 ${list.length} 个结果</div>${filters}<div class="poster-grid" id="search-grid">${list.map(resultCard).join('')}</div>`;
+        results.querySelectorAll<HTMLButtonElement>('[data-search-source]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const source = btn.dataset.searchSource ?? '';
+            results.querySelectorAll('[data-search-source]').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            results.querySelectorAll<HTMLElement>('#search-grid > .poster').forEach((card) => {
+              const v = list.find((item) => item.id === card.dataset.id);
+              card.style.display = !source || (v?.source || '未知来源') === source ? '' : 'none';
+            });
+          });
+        });
+      } else {
+        results.innerHTML = '<div class="empty empty--guide"><div class="empty__title">没有找到相关内容</div><div class="empty__msg">试试更短的关键词，或检查站点是否可用</div></div>';
+      }
 
       results.querySelectorAll<HTMLButtonElement>('[data-title]').forEach((btn) => {
         btn.addEventListener('click', () => {

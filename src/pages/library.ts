@@ -1,7 +1,6 @@
 /**
- * 追片页：对齐上游 lib/ui/pages/history_page.dart + favorites_page.dart
- * 观看历史支持关键词搜索与按来源筛选，进度条展示观看进度；收藏同理。
- * 本项目不内置任何影视源，数据均来自本机记录。
+ * 追片页：对齐上游 lib/ui/pages/library_page.dart + history_page.dart + favorites_page.dart
+ * 顶部「追片」标题与历史/收藏分段控件同排；历史页内嵌时不再重复大标题。
  */
 import { icons } from '../components/icons';
 import { clearHistory, type AppState } from '../api';
@@ -10,9 +9,18 @@ import { store } from '../store';
 
 export type LibraryTab = 'history' | 'favorites';
 
+type Row = {
+  id: string;
+  title: string;
+  cover?: string;
+  progress: number;
+  sub: string;
+  source: string;
+};
+
 export function renderLibrary(state: AppState | null, tab: LibraryTab = 'history'): string {
   const isHistory = tab === 'history';
-  const raw = isHistory
+  const raw: Row[] = isHistory
     ? (state?.history ?? []).map((h) => ({
         id: h.id,
         title: h.title,
@@ -30,59 +38,67 @@ export function renderLibrary(state: AppState | null, tab: LibraryTab = 'history
         source: extractSource(f.title),
       }));
 
-  const sources = Array.from(new Set(raw.map((r) => r.source).filter(Boolean)));
+  const sourceCounts = new Map<string, number>();
+  for (const r of raw) {
+    if (r.source) sourceCounts.set(r.source, (sourceCounts.get(r.source) ?? 0) + 1);
+  }
   const count = raw.length;
+  const historyCount = state?.history?.length ?? 0;
+  const favoriteCount = state?.favorites?.length ?? 0;
 
   return `
     <div class="page" id="page-library">
       <div class="lib-head">
-        <div>
-          <div class="lib-title">${isHistory ? '观看历史' : '我的收藏'}</div>
-          <div class="lib-sub">共 ${count} 条记录 · 进度保存在本机</div>
+        <div class="lib-title">追片</div>
+        <div class="lib-tabs lib-tabs--segmented">
+          <button class="lib-seg ${isHistory ? 'is-active' : ''}" data-lib="history">
+            ${icons.history}<span>历史</span>${historyCount ? `<small>${historyCount}</small>` : ''}
+          </button>
+          <button class="lib-seg ${!isHistory ? 'is-active' : ''}" data-lib="favorites">
+            ${icons.favorite}<span>收藏</span>${favoriteCount ? `<small>${favoriteCount}</small>` : ''}
+          </button>
         </div>
-        ${
-          isHistory && count
-            ? '<button class="btn-ghost" data-clear-history>清空</button>'
-            : ''
-        }
       </div>
 
-      <div class="lib-controls">
+      <div class="lib-sub" id="lib-sub">${
+        count ? `共 ${count} 条记录 · 进度保存在本机` : isHistory ? '播放记录只保存在本机' : '收藏记录只保存在本机'
+      }</div>
+
+      ${
+        count
+          ? `<div class="lib-controls">
         <div class="search-bar lib-search">
-          ${icons.search ?? ''}
+          ${icons.search}
           <input id="lib-query" placeholder="搜索剧名 / 集名 / 备注 / 来源" autocomplete="off" />
+          <button class="search-field__clear" id="lib-clear" title="清除" aria-label="清除">✕</button>
         </div>
-        ${
-          sources.length
-            ? `<button class="chip lib-source" data-lib-source>全部来源 ›</button>`
-            : ''
-        }
-      </div>
-
-      <div class="chips lib-tabs">
-        <button class="chip ${isHistory ? 'is-active' : ''}" data-lib="history">观看历史</button>
-        <button class="chip ${!isHistory ? 'is-active' : ''}" data-lib="favorites">我的收藏</button>
-      </div>
+        <button class="lib-source-btn" data-lib-source>${icons.filter}<span>全部来源</span></button>
+      </div>`
+          : ''
+      }
 
       <div id="lib-list">
         ${renderRows(raw)}
       </div>
       ${
         !count
-          ? `<div class="empty">${isHistory ? '还没有观看记录 · 开始播放后进度会自动保存在本机' : '还没有收藏 · 在详情页点收藏即可加入'}</div>`
-          : ''
+          ? `<div class="empty empty--guide">
+               <div class="empty__icon">${isHistory ? icons.history : icons.favorite}</div>
+               <div class="empty__title">${isHistory ? '还没有观看记录' : '还没有收藏'}</div>
+               <div class="empty__msg">${isHistory ? '开始播放后，进度会自动保存在本机' : '在详情页点收藏即可加入'}</div>
+             </div>`
+          : `<div class="empty" id="lib-empty" style="display:none">没有匹配的记录 · 换个关键词，或切换上方来源试试</div>`
       }
     </div>`;
 }
 
-/** 渲染列表行：封面、标题、来源、进度条、时间、删除。 */
-function renderRows(items: Array<{ id: string; title: string; cover?: string; progress: number; sub: string; source: string }>): string {
+function renderRows(items: Row[]): string {
   return items
     .map(
       (item) => `
-        <div class="lib-row" data-id="${escapeHtml(item.id)}" data-title="${escapeHtml(item.title)}" data-search="${escapeHtml((item.title + ' ' + item.source).toLowerCase())}">
+        <div class="lib-row" data-id="${escapeHtml(item.id)}" data-source="${escapeHtml(item.source)}" data-search="${escapeHtml((item.title + ' ' + item.source + ' ' + item.sub).toLowerCase())}">
           <button class="lib-row__open" data-open="${escapeHtml(item.id)}" data-title="${escapeHtml(item.title)}">
-            ${item.cover ? `<img class="lib-row__thumb" src="${escapeHtml(item.cover)}" alt="">` : '<div class="lib-row__thumb"></div>'}
+            ${item.cover ? `<img class="lib-row__thumb" src="${escapeHtml(item.cover)}" alt="">` : `<div class="lib-row__thumb lib-row__thumb--ph">${escapeHtml(item.title.slice(0, 1) || '?')}</div>`}
             <span class="lib-row__body">
               <span class="lib-row__title">${escapeHtml(item.title)}</span>
               <span class="lib-row__sub">${item.source ? escapeHtml(item.source) + ' · ' : ''}${escapeHtml(item.sub)}</span>
@@ -96,12 +112,10 @@ function renderRows(items: Array<{ id: string; title: string; cover?: string; pr
 }
 
 function renderProgress(seconds: number): string {
-  // 上游按观看时长展示相对进度；这里用 0-100 的简单归一，仅供视觉参考。
   const pct = Math.max(2, Math.min(100, Math.round((seconds % 2700) / 27)));
   return `<span class="lib-row__progress"><span style="width:${pct}%"></span></span>`;
 }
 
-/** 从标题里粗略提取来源（如 “片名 · 源”）；无则返回空。 */
 function extractSource(title: string): string {
   const m = title.match(/[\s·|｜-]+([^·|｜]+)$/);
   return m ? m[1].trim().slice(0, 12) : '';
@@ -130,20 +144,84 @@ export function bindLibrary(
     btn.addEventListener('click', () => handlers.onOpen(btn.dataset.open ?? '', btn.dataset.title ?? ''));
   });
 
-  // 搜索过滤（即时，零网络）
-  root.querySelector<HTMLInputElement>('#lib-query')?.addEventListener('input', (e) => {
-    const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
+  const input = root.querySelector<HTMLInputElement>('#lib-query');
+  const clear = root.querySelector<HTMLElement>('#lib-clear');
+  const empty = root.querySelector<HTMLElement>('#lib-empty');
+  const sub = root.querySelector<HTMLElement>('#lib-sub');
+  let activeSource = '';
+  const total = root.querySelectorAll<HTMLElement>('.lib-row').length;
+
+  const applyFilter = () => {
+    const q = (input?.value ?? '').trim().toLowerCase();
+    let shown = 0;
     root.querySelectorAll<HTMLElement>('.lib-row').forEach((row) => {
-      row.style.display = !q || (row.dataset.search ?? '').includes(q) ? '' : 'none';
+      const matchText = !q || (row.dataset.search ?? '').includes(q);
+      const matchSource = !activeSource || row.dataset.source === activeSource;
+      const visible = matchText && matchSource;
+      row.style.display = visible ? '' : 'none';
+      if (visible) shown += 1;
+    });
+    if (empty) empty.style.display = shown ? 'none' : '';
+    if (sub) {
+      sub.textContent = q || activeSource
+        ? `${shown} / ${total} 条记录`
+        : `共 ${total} 条记录 · 进度保存在本机`;
+    }
+    clear?.classList.toggle('is-visible', !!input?.value);
+  };
+
+  input?.addEventListener('input', applyFilter);
+  clear?.addEventListener('click', () => {
+    if (input) input.value = '';
+    applyFilter();
+    input?.focus();
+  });
+
+  root.querySelector('[data-lib-source]')?.addEventListener('click', () => {
+    const counts = new Map<string, number>();
+    root.querySelectorAll<HTMLElement>('.lib-row').forEach((row) => {
+      const s = row.dataset.source;
+      if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
+    });
+    const el = document.createElement('div');
+    el.className = 'overlay';
+    el.innerHTML = `
+      <div class="dialog">
+        <h2>按来源筛选</h2>
+        <div class="site-manager__list">
+          <button class="list-row ${activeSource === '' ? 'is-selected' : ''}" data-source-pick="" style="width:100%;text-align:left">
+            <span class="setting-item__label">全部来源</span><span class="setting-item__value">${total}</span>
+          </button>
+          ${Array.from(counts.entries())
+            .map(
+              ([s, n]) => `<button class="list-row ${activeSource === s ? 'is-selected' : ''}" data-source-pick="${escapeHtml(s)}" style="width:100%;text-align:left">
+                <span class="setting-item__label">${escapeHtml(s)}</span><span class="setting-item__value">${n}</span>
+              </button>`,
+            )
+            .join('')}
+        </div>
+        <div class="dialog__actions"><button class="btn-ghost" data-close>取消</button></div>
+      </div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => {
+      if (e.target === el) el.remove();
+    });
+    el.querySelector('[data-close]')?.addEventListener('click', () => el.remove());
+    el.querySelectorAll<HTMLButtonElement>('[data-source-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeSource = btn.dataset.sourcePick ?? '';
+        const label = root.querySelector<HTMLElement>('[data-lib-source] span');
+        if (label) label.textContent = activeSource || '全部来源';
+        el.remove();
+        applyFilter();
+      });
     });
   });
 
-  // 单项删除：历史走 clearHistory 太重，这里仅做视觉隐藏提示；完整删除由后端按 id 支持。
   root.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const row = btn.closest<HTMLElement>('.lib-row');
-      row?.remove();
+      btn.closest<HTMLElement>('.lib-row')?.remove();
       void clearHistory().then(() => store.init()).then(() => handlers.onCleared());
     });
   });

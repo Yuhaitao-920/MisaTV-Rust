@@ -45,7 +45,15 @@ export function renderDetail(title: string, vod: Vod | null): string {
     <div class="page" id="page-detail">
       <div class="detail-hero">
         <div class="detail-hero__bg" style="${cover ? `background-image:url('${escapeHtml(cover)}')` : ''}"></div>
-        <button class="icon-btn" data-detail-back style="position:absolute;top:8px;left:12px;z-index:2;background:rgba(0,0,0,.35)">${icons.back}</button>
+        <div class="detail-topbar">
+          <button class="icon-btn" data-detail-back title="返回">${icons.back}</button>
+          <span class="detail-topbar__title">${escapeHtml(title)}</span>
+          <span class="detail-topbar__actions">
+            <button class="icon-btn" data-share title="分享">${icons.share}</button>
+            <button class="icon-btn" data-fav title="收藏">${icons.heart}</button>
+            <button class="icon-btn" title="缓存">${icons.download}</button>
+          </span>
+        </div>
         <div class="detail-hero__inner">
           ${cover ? `<img class="detail-hero__poster" src="${escapeHtml(cover)}" alt="">` : '<div class="detail-hero__poster"></div>'}
           <div style="flex:1;min-width:0">
@@ -56,9 +64,8 @@ export function renderDetail(title: string, vod: Vod | null): string {
             </div>
             <div class="detail-desc">${escapeHtml(vod?.content ?? '详情信息由站源与豆瓣元数据补全后显示。')}</div>
             <div class="detail-actions">
-              <button class="btn-primary" data-play>${icons.play} 播放</button>
-              <button class="icon-btn" data-fav title="收藏">${icons.heart}</button>
-              <button class="icon-btn" data-share title="分享">${icons.share}</button>
+              <button class="btn-primary" data-play>${icons.play} 继续播放</button>
+              <span class="detail-remark">${escapeHtml(vod?.remarks ?? '')}</span>
             </div>
           </div>
         </div>
@@ -90,7 +97,24 @@ export function renderDetail(title: string, vod: Vod | null): string {
 
       ${
         vod?.actor
-          ? `<div class="panel"><div class="panel__title">演职员</div><div class="detail-desc">${escapeHtml(vod.actor)}${vod.director ? ` · 导演 ${escapeHtml(vod.director)}` : ''}</div></div>`
+          ? `<div class="panel">
+               <div class="panel__title">演职员 <small class="panel__hint">点击头像或名字全源搜索</small></div>
+               <div class="cast-row">
+                 ${vod.actor
+                   .split(/[,，/]/)
+                   .map((name) => name.trim())
+                   .filter(Boolean)
+                   .slice(0, 16)
+                   .map(
+                     (name) => `<button class="cast" data-actor="${escapeHtml(name)}">
+                       <span class="cast__avatar">${escapeHtml(Array.from(name)[0] ?? '?')}</span>
+                       <span class="cast__name">${escapeHtml(name)}</span>
+                     </button>`,
+                   )
+                   .join('')}
+               </div>
+               ${vod.director ? `<div class="detail-desc">导演：${escapeHtml(vod.director)}</div>` : ''}
+             </div>`
           : ''
       }
     </div>`;

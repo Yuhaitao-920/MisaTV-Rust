@@ -100,7 +100,7 @@ export const defaultSettings: AppSettings = {
 const fallback: AppState = {
   eulaAccepted: false,
   theme: 'dark',
-  seed: '#a8d99b',
+  seed: '#8fbf8f',
   sites: [],
   history: [],
   favorites: [],

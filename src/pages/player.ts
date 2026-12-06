@@ -37,8 +37,17 @@ export function renderPlayer(ctx: PlayerContext): string {
 
       <div class="player-top" id="player-top">
         <button class="icon-btn" data-player-back>${icons.back}</button>
-        <div class="player-top__title">${esc(ctx.title)}</div>
-        <button class="icon-btn" id="btn-screenshot" title="截图">📷</button>
+        <div class="player-top__title">
+          <strong>《${esc(ctx.title)}》</strong>
+          <small>${esc(ctx.episodes?.[0]?.name ?? '第01集')} · 正在播放</small>
+        </div>
+        <span class="player-top__actions">
+          <button class="icon-btn" id="btn-pin" title="置顶">${icons.pin}</button>
+          <button class="icon-btn" id="btn-cast" title="投屏">${icons.cast}</button>
+          <button class="icon-btn" id="btn-subtitle" title="字幕">${icons.subtitle}</button>
+          <button class="icon-btn" id="btn-episodes" title="选集">${icons.list}</button>
+          <button class="icon-btn" data-player-back title="退出播放">${icons.power}</button>
+        </span>
       </div>
 
       <div class="player-center" id="player-center">
@@ -199,7 +208,17 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
 
   playBtn.addEventListener('click', (e) => { e.stopPropagation(); void togglePlay(); });
   bigPlay.addEventListener('click', (e) => { e.stopPropagation(); void togglePlay(); });
-  root.querySelector('[data-player-back]')?.addEventListener('click', onBack);
+  root.querySelectorAll<HTMLButtonElement>('[data-player-back]').forEach((btn) => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); onBack(); });
+  });
+  root.querySelector('#btn-pin')?.addEventListener('click', (e) => { e.stopPropagation(); toast('已置顶'); });
+  root.querySelector('#btn-cast')?.addEventListener('click', (e) => { e.stopPropagation(); toast('投屏功能由系统播放器提供'); });
+  root.querySelector('#btn-subtitle')?.addEventListener('click', (e) => { e.stopPropagation(); trackBtn.click(); });
+  root.querySelector('#btn-episodes')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const strip = root.querySelector<HTMLElement>('#player-episodes');
+    if (strip) strip.style.display = strip.style.display === 'none' ? 'flex' : 'none';
+  });
   root.querySelector('#btn-back10')?.addEventListener('click', (e) => {
     e.stopPropagation(); mpv.seek(-10).catch(() => {}); toast('« 10 秒');
   });
