@@ -7,6 +7,7 @@ import {
   fetchDetail,
   fetchHome,
   fetchHomeCached,
+  homeCacheAge,
   importBackup,
   importLive,
   importSubscription,
@@ -47,10 +48,16 @@ let currentPlayUrl = '';
 let currentEpisodes: Array<{ name: string; url: string }> = [];
 /** 当前页面影片列表，供打开详情时取回完整 Vod（含 source）。 */
 let listCache: Vod[] = [];
-/** 首页完整数据（未分类过滤），切换分类时本地即时过滤，避免重复联网抓全部站点。 */
+/** 首页完整数据（未分类过滤），切换分类时本地即时过滤，避免重复联网。 */
 let homeAllList: VodList | null = null;
-/** 当前首页选中的站点 key；null 表示全部站点。 */
-let activeSiteKey: string | null = null;
+/** 当前首页选中的站点 key；null 表示全部站点聚合。对齐上游 activeSite。 */
+let activeSiteKey: string | null = (() => {
+  try {
+    return localStorage.getItem('misatv.activeSiteKey') || null;
+  } catch {
+    return null;
+  }
+})();
 /** 当前首页选中的分类 id；null 表示第一个分类。 */
 let activeCategoryId: string | null = null;
 /** 首页渲染代次：后台异步结果只覆盖最新一次渲染，避免旧请求覆盖分类切换。 */
@@ -127,8 +134,9 @@ function renderTextImportDialog(
 }
 
 /**
- * 站点管理弹窗：点击首页顶部站点名/站点数时打开。
- * 列出已导入站点，可点选只看某个站点；底部提供导入订阅入口。
+ * 站点选择器：点击首页顶部站点名/站点数时打开。
+ * 对齐上游 source_picker：带搜索、显示可用数量、当前站点高亮。
+ * 单站点加载远快于聚合全部站点，这是首页不卡的关键。
  */
 function renderSiteManager(
   activeKey: string | null,
@@ -137,32 +145,35 @@ function renderSiteManager(
 ) {
   const el = document.createElement('div');
   el.className = 'overlay';
-  const sites = (store.state?.siteConfigs ?? []).filter((s) => s.enabled !== false);
-  // 第一行固定为“全部站点”，点它可回到聚合视图。
+  const allSites = store.state?.siteConfigs ?? [];
+  const sites = allSites.filter((s) => s.enabled !== false);
+  // 上游口径：可用 = 启用站点；这里简单按启用数展示。
+  const rowHtml = (list: typeof sites, startIndex: number) =>
+    list
+      .map(
+        (s, i) =>
+          `<button class="list-row ${activeKey === s.key ? 'is-selected' : ''}" data-site="${escapeHtml(s.key)}" style="width:100%;text-align:left">
+            <span class="list-row__index">${startIndex + i + 1}</span>
+            <span style="flex:1;min-width:0">
+              <span class="list-row__title">${escapeHtml(s.name)}</span>
+              <small class="list-row__sub">${activeKey === s.key ? '● 当前站点' : escapeHtml(s.api)}</small>
+            </span>
+          </button>`,
+      )
+      .join('');
   const allRow = `<button class="list-row ${activeKey === null ? 'is-selected' : ''}" data-site="" style="width:100%;text-align:left">
           <span class="list-row__index">◎</span>
           <span style="flex:1;min-width:0">
-            <span class="list-row__title">全部站点（聚合）</span>
-            <small class="list-row__sub">${activeKey === null ? '当前查看' : '切换回查看全部站点'}</small>
+            <span class="list-row__title">全部站点（聚合，较慢）</span>
+            <small class="list-row__sub">${activeKey === null ? '● 当前视图' : '聚合全部站点的首页'}</small>
           </span>
         </button>`;
-  const rows = sites
-    .map(
-      (s, i) =>
-        `<button class="list-row ${activeKey === s.key ? 'is-selected' : ''}" data-site="${escapeHtml(s.key)}" style="width:100%;text-align:left">
-          <span class="list-row__index">${i + 1}</span>
-          <span style="flex:1;min-width:0">
-            <span class="list-row__title">${escapeHtml(s.name)}</span>
-            <small class="list-row__sub">${activeKey === s.key ? '当前查看' : escapeHtml(s.api)}</small>
-          </span>
-        </button>`,
-    )
-    .join('');
   el.innerHTML = `
     <div class="dialog site-manager">
-      <h2>切换站点</h2>
-      <p>共 ${sites.length} 个站点。点选某个站点只看它的内容，可明显加快加载。</p>
-      <div class="site-manager__list">${allRow}${rows || ''}</div>
+      <h2>选择站点</h2>
+      <p>${sites.length} 个可用 / ${allSites.length} 个已导入。点选单个站点加载更快。</p>
+      <div class="search-bar"><input id="site-search" placeholder="搜索站点名称" autocomplete="off" /></div>
+      <div class="site-manager__list" id="site-list">${allRow}${rowHtml(sites, 0) || ''}</div>
       <div class="dialog__actions">
         <button class="btn-ghost" data-close>关闭</button>
         <button class="btn-primary" data-import-sub>导入订阅</button>
@@ -175,13 +186,29 @@ function renderSiteManager(
     close();
     onImport();
   });
-  el.querySelectorAll<HTMLButtonElement>('[data-site]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.site ?? '';
-      close();
-      onSelect(key || null);
+  const listEl = el.querySelector<HTMLElement>('#site-list')!;
+  const bindRows = () => {
+    listEl.querySelectorAll<HTMLButtonElement>('[data-site]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.site ?? '';
+        close();
+        onSelect(key || null);
+      });
     });
+  };
+  bindRows();
+  // 搜索过滤（保留“全部站点”首行）。
+  el.querySelector<HTMLInputElement>('#site-search')?.addEventListener('input', (e) => {
+    const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    const filtered = q
+      ? sites.filter((s) => s.name.toLowerCase().includes(q) || s.key.toLowerCase().includes(q))
+      : sites;
+    listEl.innerHTML = allRow + rowHtml(filtered, 0);
+    bindRows();
   });
+  // 打开时把当前选中站点滚动到可见区域。
+  const selected = listEl.querySelector<HTMLElement>('.list-row.is-selected');
+  if (selected) selected.scrollIntoView({ block: 'center' });
 }
 
 function renderImportDialog(onDone: () => void) {
@@ -272,17 +299,39 @@ function paintHome(host: HTMLElement, list: VodList, loading = false, activeSite
   bindHome(host, homeHandlers(host));
 }
 
-/** 按当前分类从完整列表本地过滤；命中缓存时零网络请求，秒级响应。 */
-function filteredHome(list: VodList, typeId: string | null): VodList {
+/**
+ * 按当前分类从完整列表本地过滤；命中缓存时零网络请求，秒级响应。
+ * 聚合了多个站点时各站 typeId 不统一，因此按「分类 id / 分类名 / 影片类型名」多重匹配。
+ */
+function filteredHome(list: VodList, typeId: string | null, activeCategory?: VodCategory): VodList {
   if (!typeId) return list;
-  const items = list.list.filter((v) => v.typeId === typeId || v.typeName === typeId);
-  return { ...list, list: items.length ? items : list.list, page: 1, pageCount: 1 };
+  const catName = activeCategory?.name ?? '';
+  const items = list.list.filter((v) => {
+    if (v.typeId === typeId || v.typeName === typeId) return true;
+    // 跨站点：用选中分类的名字去匹配影片 typeName（如“动漫/电影/综艺”）。
+    if (catName && v.typeName === catName) return true;
+    return false;
+  });
+  // 过滤不出时返回空列表（而非回退全部），让分类切换所见即所得。
+  return { ...list, list: items, page: 1, pageCount: 1 };
 }
 
-/** 当前选中站点的展示名；null 时回退到全部站点的第一个名字。 */
+/** 当前选中站点的展示名；聚合视图返回“全部站点”。 */
 function currentSiteDisplayName(): string | undefined {
-  if (!activeSiteKey) return undefined;
-  return (store.state?.siteConfigs ?? []).find((s) => s.key === activeSiteKey)?.name;
+  if (!activeSiteKey) return '全部站点';
+  return (store.state?.siteConfigs ?? []).find((s) => s.key === activeSiteKey)?.name
+    ?? '全部站点';
+}
+
+/** 持久化当前站点选择，重启后保持。 */
+function selectSite(siteKey: string | null) {
+  activeSiteKey = siteKey;
+  try {
+    if (siteKey) localStorage.setItem('misatv.activeSiteKey', siteKey);
+    else localStorage.removeItem('misatv.activeSiteKey');
+  } catch {
+    // 忽略隐私模式下的存储失败
+  }
 }
 
 /** 首页统一的事件绑定，缓存渲染与实时渲染共用。 */
@@ -297,10 +346,11 @@ function homeHandlers(host: HTMLElement) {
       renderSiteManager(
         activeSiteKey,
         (siteKey) => {
-          // 立即高亮与显示加载态，再联网；避免"点了没反应"。
+          // 对齐上游 activeSite 切换：代次 +1 让旧请求失效，立即显示加载态。
           const gen = ++homeGeneration;
-          activeSiteKey = siteKey;
+          selectSite(siteKey);
           activeCategoryId = null;
+          homeAllList = null;
           paintHome(
             host,
             { list: [], categories: [], page: 1, pageCount: 1 },
@@ -327,22 +377,32 @@ function homeHandlers(host: HTMLElement) {
         () => renderImportDialog(() => void renderTab()),
       ),
     onCategory: (typeId: string) => {
-      const gen = ++homeGeneration; // 使此前的后台刷新失效
+      // 对齐上游 _loadCategory：切分类即对当前站点重新发 category 请求。
+      // 代次 +1 让在途请求失效，避免旧结果覆盖新分类（这正是之前“点了没反应”的根因）。
+      const gen = ++homeGeneration;
       activeCategoryId = typeId || null;
-      // 优先本地即时过滤，分类点击立刻有反馈。
-      if (homeAllList?.list.length) {
-        paintHome(host, filteredHome(homeAllList, activeCategoryId), false, currentSiteDisplayName());
-        return;
-      }
-      // 无缓存时才联网，且限定当前站点，避免抓全部站点。
-      paintHome(host, { list: [], categories: [], page: 1, pageCount: 1 }, true, currentSiteDisplayName());
+
+      // 先用本地数据即时显示对应分类，做到“点下去立刻有反馈”。
+      const cat = homeAllList?.categories.find((c) => c.id === activeCategoryId);
+      const local = homeAllList?.list.length ? filteredHome(homeAllList, activeCategoryId, cat) : null;
+      paintHome(
+        host,
+        local ?? { list: [], categories: homeAllList?.categories ?? [], page: 1, pageCount: 1 },
+        !local?.list.length,
+        currentSiteDisplayName(),
+      );
+
+      // 只对当前站点发 category 请求（单站点，快）；聚合视图不做分类联网。
+      if (!activeSiteKey) return;
       void fetchHome(activeSiteKey, typeId || null, 1)
         .then((next) => {
           if (currentTab !== 'home' || gen !== homeGeneration) return;
           homeAllList = next;
           paintHome(host, next, false, currentSiteDisplayName());
         })
-        .catch(() => {});
+        .catch(() => {
+          // 联网失败时保留本地过滤结果
+        });
     },
   };
 }
@@ -406,15 +466,24 @@ async function renderTab() {
         homeAllList = cached;
         activeCategoryId = cached.categories[0]?.id ?? null;
         paintHome(host, filteredHome(cached, activeCategoryId), false, currentSiteDisplayName());
-        // 后台刷新：只在"全部站点"未切走时执行，且限定并发，不阻塞界面。
-        void fetchHome()
-          .then((fresh) => {
-            if (currentTab !== 'home' || overlay !== 'none' || generation !== homeGeneration) return;
-            if (!fresh.list.length) return;
-            homeAllList = fresh;
-            paintHome(host, filteredHome(fresh, activeCategoryId), false, currentSiteDisplayName());
-          })
-          .catch(() => {});
+        // 后台刷新：仅当缓存较旧（>5 分钟）才做。缓存很新时重复抓 98 站点
+        // 会持续占用蜘蛛线程、把 WebView 拖卡，表现为点击无反应。
+        let age: number | null = null;
+        try {
+          age = await homeCacheAge();
+        } catch {
+          // 预览环境忽略
+        }
+        if (age === null || age > 300) {
+          void fetchHome()
+            .then((fresh) => {
+              if (currentTab !== 'home' || overlay !== 'none' || generation !== homeGeneration) return;
+              if (!fresh.list.length) return;
+              homeAllList = fresh;
+              paintHome(host, filteredHome(fresh, activeCategoryId), false, currentSiteDisplayName());
+            })
+            .catch(() => {});
+        }
         break;
       }
 

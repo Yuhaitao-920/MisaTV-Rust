@@ -48,10 +48,19 @@ public class SpiderDebug {
         }
     }
 
+    /** 加固壳启动时会探测上百个本地端口找 Go 代理，失败日志刷屏且拖慢 IO，直接丢弃。 */
+    private static boolean isNoise(String s) {
+        if (s == null) return true;
+        if (s.contains("127.0.0.1") && (s.contains("ConnectException") || s.contains("Connection refused"))) return true;
+        if (s.contains("InterruptedIOException")) return true;
+        if (s.contains("Connection reset")) return true;
+        return false;
+    }
+
     private static synchronized void record(String message) {
         if (message == null) return;
         String clean = message.replace('\r', ' ').replace('\n', ' ').trim();
-        if (clean.isEmpty()) return;
+        if (clean.isEmpty() || isNoise(clean)) return;
         clean = clean.replaceAll("(?i)(BDUSS|STOKEN|__puus|randsk)=([^;\\s&\"']+)", "$1=***");
         if (clean.length() > MAX_LINE_LEN) clean = clean.substring(0, MAX_LINE_LEN) + "...";
         while (RECENT.size() >= MAX_RECENT) RECENT.removeFirst();

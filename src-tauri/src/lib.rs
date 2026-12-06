@@ -28,6 +28,7 @@ pub fn run() {
             commands::list_sites,
             commands::fetch_home,
             commands::fetch_home_cached,
+            commands::home_cache_age,
             commands::fetch_detail,
             commands::resolve_play,
             commands::search_vods,

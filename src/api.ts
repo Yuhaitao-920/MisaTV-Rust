@@ -160,6 +160,11 @@ export async function fetchHomeCached(): Promise<VodList | null> {
   return invoke<VodList | null>('fetch_home_cached');
 }
 
+/** 首页缓存年龄（秒）；缓存很新时跳过后台刷新，避免重复抓全部站点。 */
+export async function homeCacheAge(): Promise<number | null> {
+  return invoke<number | null>('home_cache_age');
+}
+
 /** 通过蜘蛛 detailContent 获取详情与选集；普通站点回退传入的 Vod。 */
 export async function fetchDetail(siteKey: string, id: string, fallback: Vod): Promise<Vod> {
   return invoke<Vod>('fetch_detail', { siteKey, id, fallback });

@@ -54,6 +54,18 @@ pub fn load(dir: &Path, site_keys: &[String]) -> Option<VodList> {
     Some(cache.list)
 }
 
+/// 返回当前缓存距上次保存的秒数；无缓存或站点集合变化时返回 None。
+/// 前端据此决定是否需要后台刷新：缓存足够新时直接跳过，避免每次冷启动
+/// 都重复并发抓全部站点、把 WebView 拖卡。
+pub fn age_secs(dir: &Path, site_keys: &[String]) -> Option<u64> {
+    let text = fs::read_to_string(cache_file(dir)).ok()?;
+    let cache: HomeCacheFile = serde_json::from_str(&text).ok()?;
+    if cache.site_keys != site_keys {
+        return None;
+    }
+    Some(now_secs().saturating_sub(cache.saved_at))
+}
+
 /// 保存首页加载结果。
 pub fn save(dir: &Path, site_keys: &[String], list: &VodList) {
     if list.list.is_empty() {

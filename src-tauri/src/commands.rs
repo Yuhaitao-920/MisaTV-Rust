@@ -18,6 +18,10 @@ async fn with_timeout<T>(future: impl std::future::Future<Output = T>) -> Option
     tokio::time::timeout(SITE_FETCH_TIMEOUT, future).await.ok()
 }
 
+/// 整批站点抓取的总时间预算。到点即返回已完成的部分，绝不让慢站点拖住首页。
+/// 98 站点里常有一二十个 DNS 失败/超时站点，等齐它们会把首页拖到 90 秒以上。
+const HOME_TOTAL_BUDGET: std::time::Duration = std::time::Duration::from_secs(10);
+
 #[tauri::command]
 pub fn get_state(store: State<'_, StateStore>) -> AppState {
     store.snapshot()
@@ -222,10 +226,21 @@ pub async fn fetch_home<R: tauri::Runtime>(
         page_count: 1,
     };
 
-    // 有界并发：每站点独立抓，避免 98 个站点串行导致首页要等几分钟。
+    // 有界并发 + 总时间预算：每站点独立抓，且整批最多等 HOME_TOTAL_BUDGET。
+    // 到点立即把已完成站点返回，剩余慢站点交给后台，绝不让首页停在加载态 90 秒。
     let site_count = sites.len();
     let page_num = result.page;
-    let parts = stream::iter(sites.into_iter().map(|site| {
+    let single_site = site_count <= 1;
+
+    // 单站点（用户主动切换）给足时间，聚合首页才用总预算收敛。
+    let budget = if single_site {
+        std::time::Duration::from_secs(25)
+    } else {
+        HOME_TOTAL_BUDGET
+    };
+    let deadline = tokio::time::Instant::now() + budget;
+
+    let tasks = stream::iter(sites.into_iter().map(|site| {
         let app = app.clone();
         let spider = spider_url.clone();
         let type_id = type_id.clone();
@@ -241,30 +256,39 @@ pub async fn fetch_home<R: tauri::Runtime>(
             } else {
                 with_timeout(cms::fetch_home(&site, type_id.as_deref(), page_num)).await
             };
-            // None 表示该站点超时，直接跳过，不让它拖住整批。
             part.map(|p| (name, p))
         }
     }))
-    .buffer_unordered(FETCH_CONCURRENCY)
-    .collect::<Vec<_>>()
-    .await;
+    .buffer_unordered(FETCH_CONCURRENCY);
 
-    for item in parts.into_iter().flatten() {
-        let (name, part) = item;
-        match part {
-            Ok(part) => {
-                if result.categories.is_empty() {
-                    result.categories = part.categories;
+    // 只要预算没到就持续收集完成结果；到点停止等待，用已完成的部分渲染。
+    tokio::pin!(tasks);
+    let mut done = 0usize;
+    loop {
+        match tokio::time::timeout_at(deadline, tasks.next()).await {
+            Ok(Some(item)) => {
+                done += 1;
+                if let Some((name, part)) = item {
+                    match part {
+                        Ok(part) => {
+                            if result.categories.is_empty() {
+                                result.categories = part.categories;
+                            }
+                            result.page_count = result.page_count.max(part.page_count);
+                            result.list.extend(part.list);
+                        }
+                        Err(e) => log::warn!("首页站点 {} 取数据失败: {}", name, e),
+                    }
                 }
-                result.page_count = result.page_count.max(part.page_count);
-                result.list.extend(part.list);
             }
-            Err(e) => {
-                log::warn!("首页站点 {} 取数据失败: {}", name, e);
+            Ok(None) => break,          // 所有站点都完成
+            Err(_) => {                  // 预算到点，停止等待剩余站点
+                log::info!("首页抓取到达 {}s 预算，已完成 {}/{} 个站点", budget.as_secs(), done, site_count);
+                break;
             }
         }
     }
-    log::info!("首页加载完成: {} 个站点, {} 条数据", site_count, result.list.len());
+    log::info!("首页加载完成: {} 个站点({} 已响应), {} 条数据", site_count, done, result.list.len());
 
     // 仅默认首页（全站点、第一页、无分类）写缓存，供下次冷启动秒开。
     if site_key.is_none() && type_id.is_none() && page.unwrap_or(1) <= 1 {
@@ -346,6 +370,27 @@ pub async fn resolve_play<R: tauri::Runtime>(
 
 fn is_spider(site: &SiteConfig) -> bool {
     site.site_type == 3 || site.api.starts_with("csp_") || site.api.starts_with("com.github.catvod")
+}
+
+/// 首页缓存的年龄（秒）。前端据此判断是否需要后台刷新：
+/// 缓存很新时直接展示，不再重复并发抓全部站点。
+#[tauri::command]
+pub fn home_cache_age<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    store: State<'_, StateStore>,
+) -> Option<u64> {
+    let state = store.snapshot();
+    let mut keys: Vec<String> = state
+        .site_configs
+        .iter()
+        .filter(|s| s.enabled)
+        .map(|s| s.key.clone())
+        .collect();
+    keys.sort();
+    app.path()
+        .app_data_dir()
+        .ok()
+        .and_then(|dir| services::home_cache::age_secs(&dir, &keys))
 }
 
 /// 冷启动时读取上次首页结果，让界面先显示数据，后台再静默刷新。
