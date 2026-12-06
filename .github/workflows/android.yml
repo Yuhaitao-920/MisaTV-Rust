@@ -73,34 +73,24 @@ jobs:
             src-tauri/gen/android/app/build.gradle.kts
           grep -n 'isMinifyEnabled' src-tauri/gen/android/app/build.gradle.kts
 
-      # 加固壳解密出的真实蜘蛛运行在宿主 ClassLoader 链上，会直接引用 TVBox 宿主库。
-      # 这些类宿主代码自身不引用，只被外部 dex 链接，必须打进主 app 的 dex，
-      # 否则 homeContent 抛 NoClassDefFoundError: Lokhttp3/Request$Builder。
-      # OkHttp 固定 3.12.x：壳按 3.x API 编译（RequestBody.create 等），4.x 会 NoSuchMethodError。
-      - name: Inject TVBox host libraries
+      # 加固壳解密出的真实蜘蛛运行在宿主 ClassLoader 链上，会直接引用 TVBox 宿主库，
+      # 缺了就在 homeContent 抛 NoClassDefFoundError: Lokhttp3/Request$Builder。
+      # 依赖必须打成插件 libs/*.jar 由插件 fileTree 引入：tauri android build 内部的
+      # android-studio-script 会重新生成主 app 的 build.gradle.kts，注入到 gen 目录的会被覆盖。
+      # OkHttp 固定 3.12.x（壳按 3.x API 编译，4.x 会 NoSuchMethodError），并带 okio。
+      - name: Fetch TVBox host library jars
         run: |
-          python3 - <<'PY'
-          import re
-          p = 'src-tauri/gen/android/app/build.gradle.kts'
-          s = open(p, encoding='utf-8').read()
-          libs = [
-              'com.squareup.okhttp3:okhttp:3.12.13',   # 传递 okio 1.17.x
-              'com.google.code.gson:gson:2.10.1',
-              'org.jsoup:jsoup:1.16.1',
-              # fastjson 标准版带 JAX-RS 可选依赖，会让 R8 因缺 jersey 类失败；
-              # 若后续日志确认壳需要 fastjson，再换 com.alibaba:fastjson:1.2.83:android 变体。
-          ]
-          lines = ['    implementation("%s")' % x for x in libs]
-          block = ('    // TVBox 加固壳宿主库：外部 dex 反射链接，必须打进主 dex\n'
-                   + '\n'.join(lines) + '\n')
-          m = re.search(r'^dependencies\s*\{', s, re.M)
-          if not m:
-              raise SystemExit('dependencies block not found in ' + p)
-          s = s[:m.end()] + '\n' + block + s[m.end():]
-          open(p, 'w', encoding='utf-8').write(s)
-          print('injected host libraries into', p)
-          PY
-          grep -n 'okhttp\|gson\|jsoup\|fastjson' src-tauri/gen/android/app/build.gradle.kts
+          mkdir -p src-tauri/plugins/spider/android/libs
+          base=https://repo1.maven.org/maven2
+          curl -fL --retry 3 -o src-tauri/plugins/spider/android/libs/okhttp-3.12.13.jar \
+            $base/com/squareup/okhttp3/okhttp/3.12.13/okhttp-3.12.13.jar
+          curl -fL --retry 3 -o src-tauri/plugins/spider/android/libs/okio-1.17.2.jar \
+            $base/com/squareup/okio/okio/1.17.2/okio-1.17.2.jar
+          curl -fL --retry 3 -o src-tauri/plugins/spider/android/libs/gson-2.10.1.jar \
+            $base/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar
+          curl -fL --retry 3 -o src-tauri/plugins/spider/android/libs/jsoup-1.16.1.jar \
+            $base/org/jsoup/jsoup/1.16.1/jsoup-1.16.1.jar
+          ls -lh src-tauri/plugins/spider/android/libs/
 
       - name: Build APK
         run: npx tauri android build --apk --target aarch64 --ci
