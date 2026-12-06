@@ -6,6 +6,7 @@
   "permissions": [
     "core:default",
     "opener:default",
-    "mpv:default"
+    "mpv:default",
+    "spider:default"
   ]
 }

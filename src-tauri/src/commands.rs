@@ -1,4 +1,3 @@
-use futures::future::join_all;
 use tauri::{Manager, State};
 
 use crate::{
@@ -180,7 +179,8 @@ pub fn list_sites(store: State<'_, StateStore>) -> Vec<SiteConfig> {
 }
 
 #[tauri::command]
-pub async fn fetch_home(
+pub async fn fetch_home<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     store: State<'_, StateStore>,
     site_key: Option<String>,
     type_id: Option<String>,
@@ -192,6 +192,7 @@ pub async fn fetch_home(
         .into_iter()
         .filter(|s| s.enabled && site_key.as_ref().is_none_or(|k| &s.key == k))
         .collect();
+    let spider_url = state.spider_url.clone();
 
     let mut result = VodList {
         list: Vec::new(),
@@ -201,7 +202,17 @@ pub async fn fetch_home(
     };
 
     for site in sites {
-        match cms::fetch_home(&site, type_id.as_deref(), result.page).await {
+        let part = if site.site_type == 3 || site.api.starts_with("csp_") {
+            if spider_url.is_empty() {
+                continue;
+            }
+            services::spider_runtime::fetch_home(
+                &app, &site, &spider_url, type_id.as_deref(), result.page,
+            ).await
+        } else {
+            cms::fetch_home(&site, type_id.as_deref(), result.page).await
+        };
+        match part {
             Ok(part) => {
                 if result.categories.is_empty() {
                     result.categories = part.categories;
@@ -216,26 +227,33 @@ pub async fn fetch_home(
 }
 
 #[tauri::command]
-pub async fn search_vods(store: State<'_, StateStore>, keyword: String) -> Result<Vec<Vod>, String> {
+pub async fn search_vods<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    store: State<'_, StateStore>,
+    keyword: String,
+) -> Result<Vec<Vod>, String> {
     let keyword = keyword.trim().to_string();
     if keyword.is_empty() {
         return Ok(Vec::new());
     }
-    let sites: Vec<SiteConfig> = store
-        .snapshot()
+    let state = store.snapshot();
+    let spider_url = state.spider_url.clone();
+    let sites: Vec<SiteConfig> = state
         .site_configs
         .into_iter()
         .filter(|s| s.enabled && s.searchable)
         .collect();
 
-    let tasks: Vec<_> = sites.iter().map(|site| cms::search(site, &keyword)).collect();
-    let results = join_all(tasks).await;
-
+    // 蜘蛛站点与直接 API 站点分别处理（蜘蛛需要 AppHandle 加载 JAR）
     let mut all = Vec::new();
-    for result in results {
-        if let Ok(part) = result {
-            all.extend(part.list);
-        }
+    for site in &sites {
+        let part = if site.site_type == 3 || site.api.starts_with("csp_") {
+            if spider_url.is_empty() { continue; }
+            services::spider_runtime::search(&app, site, &spider_url, &keyword).await
+        } else {
+            cms::search(site, &keyword).await
+        };
+        if let Ok(part) = part { all.extend(part.list); }
     }
 
     let mut seen = std::collections::HashSet::new();

@@ -5,5 +5,6 @@ pub mod live;
 pub mod netdisk;
 pub mod relay;
 pub mod spider;
+pub mod spider_runtime;
 pub mod sync;
 pub mod webdav;

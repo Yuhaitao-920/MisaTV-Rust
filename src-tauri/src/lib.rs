@@ -10,6 +10,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_mpv::init())
+        .plugin(tauri_plugin_spider::init())
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("app data dir unavailable");
             app.manage(state::StateStore::load(dir.join("state.json")));
