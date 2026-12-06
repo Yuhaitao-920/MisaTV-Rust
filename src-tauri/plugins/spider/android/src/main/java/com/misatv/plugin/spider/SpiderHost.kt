@@ -71,7 +71,8 @@ internal class SpiderHost(private val activity: Activity) {
 
     private fun loadSpiderInternal(
         paths: List<String>, className: String, ext: String, cacheDir: String, instanceKey: String,
-    ): Map<String, Any?> = try {
+    ): Map<String, Any?> {
+        return try {
         if (cacheDir.isNotEmpty()) driveCacheDir = cacheDir
         syncDriveInternal()
         if (paths.isEmpty()) throw IllegalArgumentException("paths 为空")
@@ -125,7 +126,8 @@ internal class SpiderHost(private val activity: Activity) {
         } finally {
             Thread.currentThread().contextClassLoader = prevTccl
         }
-    } catch (t: Throwable) { err(errorChain(t)) }
+        } catch (t: Throwable) { err(errorChain(t)) }
+    }
 
     private fun invokeInternal(
         method: String, args: List<String>, className: String, instanceKey: String,
