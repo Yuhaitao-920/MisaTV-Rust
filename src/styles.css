@@ -383,6 +383,12 @@ input { outline: none; }
 .dialog h2 { font-family: var(--font-title); font-size: 18px; margin: 0 0 14px; }
 .dialog p { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin: 0 0 10px; }
 .dialog__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.site-manager__list { max-height: 52vh; overflow-y: auto; }
+.site-manager__list .list-row { border: 1px solid var(--divider); cursor: pointer; }
+.site-manager__list .list-row:hover { border-color: var(--accent); }
+.site-manager__list .list-row__index { color: var(--text-faint); font-size: 12px; min-width: 20px; }
+.site-manager__list .list-row__title { display: block; }
+.site-manager__list .list-row__sub { display: block; }
 .dialog select.dialog-input, .dialog textarea.dialog-input { appearance: none; resize: vertical; }
 .nd-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--divider); }
 .nd-tab {

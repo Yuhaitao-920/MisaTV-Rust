@@ -119,6 +119,52 @@ function renderTextImportDialog(
   });
 }
 
+/**
+ * 站点管理弹窗：点击首页顶部站点名/站点数时打开。
+ * 列出已导入站点，可点选只看某个站点；底部提供导入订阅入口。
+ */
+function renderSiteManager(onSelect: (siteKey: string) => void, onImport: () => void) {
+  const el = document.createElement('div');
+  el.className = 'overlay';
+  const sites = store.state?.siteConfigs ?? [];
+  const rows = sites
+    .map(
+      (s, i) =>
+        `<button class="list-row" data-site="${escapeHtml(s.key)}" style="width:100%;text-align:left">
+          <span class="list-row__index">${i + 1}</span>
+          <span style="flex:1;min-width:0">
+            <span class="list-row__title">${escapeHtml(s.name)}</span>
+            <small class="list-row__sub">${escapeHtml(s.api)}</small>
+          </span>
+        </button>`,
+    )
+    .join('');
+  el.innerHTML = `
+    <div class="dialog site-manager">
+      <h2>站点管理</h2>
+      <p>共 ${sites.length} 个站点。点选某个站点可只看它的内容。</p>
+      <div class="site-manager__list">${rows || '<p>尚未导入站点。</p>'}</div>
+      <div class="dialog__actions">
+        <button class="btn-ghost" data-close>关闭</button>
+        <button class="btn-primary" data-import-sub>导入订阅</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector('[data-close]')?.addEventListener('click', close);
+  el.querySelector('[data-import-sub]')?.addEventListener('click', () => {
+    close();
+    onImport();
+  });
+  el.querySelectorAll<HTMLButtonElement>('[data-site]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.site ?? '';
+      close();
+      onSelect(key);
+    });
+  });
+}
+
 function renderImportDialog(onDone: () => void) {
   renderTextImportDialog(
     '导入订阅',
@@ -207,6 +253,19 @@ function homeHandlers(host: HTMLElement) {
       openDetail(id, title, vod);
     },
     openImport: () => renderImportDialog(() => void renderTab()),
+    onSiteManager: () =>
+      renderSiteManager(
+        (siteKey) => {
+          const gen = ++homeGeneration;
+          void fetchHome(siteKey, null, 1)
+            .then((next) => {
+              if (currentTab !== 'home' || gen !== homeGeneration) return;
+              paintHome(host, next);
+            })
+            .catch(() => {});
+        },
+        () => renderImportDialog(() => void renderTab()),
+      ),
     onCategory: (typeId: string) => {
       const gen = ++homeGeneration; // 使此前的后台刷新失效
       void fetchHome(null, typeId || null, 1)
