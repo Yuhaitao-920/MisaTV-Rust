@@ -4,12 +4,15 @@ import {
   clearSearchHistory,
   exportBackup,
   exportLogs,
+  fetchDetail,
   fetchHome,
+  fetchHomeCached,
   importBackup,
   importLive,
   importSubscription,
   recordHistory,
   recordSearch,
+  resolvePlay,
   toggleFavorite,
   type AppSettings,
   type Vod,
@@ -41,6 +44,10 @@ let currentTitle = '';
 let currentVod: Vod | null = null;
 let currentPlayUrl = '';
 let currentEpisodes: Array<{ name: string; url: string }> = [];
+/** 当前页面影片列表，供打开详情时取回完整 Vod（含 source）。 */
+let listCache: Vod[] = [];
+/** 首页渲染代次：后台异步结果只覆盖最新一次渲染，避免旧请求覆盖分类切换。 */
+let homeGeneration = 0;
 let libraryTab: LibraryTab = 'history';
 
 function shell(): string {
@@ -185,6 +192,33 @@ function render() {
   if (store.state && !store.state.eulaAccepted) renderEula();
 }
 
+/** 渲染首页并缓存影片列表，供打开详情时取回完整 Vod。 */
+function paintHome(host: HTMLElement, list: VodList) {
+  listCache = list.list;
+  host.innerHTML = renderHome(list.list, list.categories, store.state?.sites ?? []);
+  bindHome(host, homeHandlers(host));
+}
+
+/** 首页统一的事件绑定，缓存渲染与实时渲染共用。 */
+function homeHandlers(host: HTMLElement) {
+  return {
+    openDetail: (id: string, title: string) => {
+      const vod = listCache.find((v) => v.id === id) ?? { id, name: title };
+      openDetail(id, title, vod);
+    },
+    openImport: () => renderImportDialog(() => void renderTab()),
+    onCategory: (typeId: string) => {
+      const gen = ++homeGeneration; // 使此前的后台刷新失效
+      void fetchHome(null, typeId || null, 1)
+        .then((next) => {
+          if (currentTab !== 'home' || gen !== homeGeneration) return;
+          paintHome(host, next);
+        })
+        .catch(() => {});
+    },
+  };
+}
+
 async function renderTab() {
   const host = app.querySelector<HTMLElement>('#page-host')!;
   const navSlot = app.querySelector<HTMLElement>('#nav-slot')!;
@@ -232,7 +266,28 @@ async function renderTab() {
   switch (currentTab) {
     case 'home': {
       const siteNames = store.state?.sites ?? [];
-      // 先渲染加载态：有站点时说明正在并发取数据，无站点时提示去导入。
+      const generation = ++homeGeneration;
+      // 冷启动秒开：先读上次缓存立即显示，再后台静默刷新，避免长时间停在加载态。
+      let cached: VodList | null = null;
+      try {
+        cached = await fetchHomeCached();
+      } catch {
+        // 预览环境忽略
+      }
+      if (cached?.list.length) {
+        paintHome(host, cached);
+        // 后台刷新：不阻塞界面，成功后替换内容。
+        void fetchHome()
+          .then((fresh) => {
+            if (currentTab !== 'home' || overlay !== 'none' || generation !== homeGeneration) return;
+            if (!fresh.list.length) return;
+            paintHome(host, fresh);
+          })
+          .catch(() => {});
+        break;
+      }
+
+      // 无缓存：显示加载态，等待首次并发加载完成。
       if (siteNames.length) {
         host.innerHTML = renderHome([], [], siteNames, true);
       }
@@ -242,23 +297,7 @@ async function renderTab() {
       } catch {
         // 预览环境忽略
       }
-      host.innerHTML = renderHome(list.list, list.categories, siteNames);
-      bindHome(host, {
-        openDetail: (id, title) => openDetail(id, title),
-        openImport: () => renderImportDialog(() => void renderTab()),
-        onCategory: (typeId) => {
-          void fetchHome(null, typeId || null, 1)
-            .then((next) => {
-              host.innerHTML = renderHome(next.list, next.categories, store.state?.sites ?? []);
-              bindHome(host, {
-                openDetail: (id, title) => openDetail(id, title),
-                openImport: () => renderImportDialog(() => void renderTab()),
-                onCategory: () => {},
-              });
-            })
-            .catch(() => {});
-        },
-      });
+      paintHome(host, list);
       break;
     }
     case 'search':
@@ -300,7 +339,11 @@ async function renderTab() {
           libraryTab = tab;
           void renderTab();
         },
-        onOpen: (id, title) => openDetail(id, title),
+        onOpen: (id, title) => {
+          const all = [...(store.state?.history ?? []), ...(store.state?.favorites ?? [])];
+          const found = all.find((h) => h.id === id);
+          openDetail(id, title, found ? { id, name: title, cover: found.cover } : null);
+        },
         onCleared: () => void renderTab(),
       });
       break;
@@ -393,6 +436,13 @@ async function renderTab() {
   });
 }
 
+/** 站点展示名 → 配置 key。Vod.source 是站点名，用它定位蜘蛛实例。 */
+function siteKeyOf(source: string | null | undefined): string {
+  if (!source) return '';
+  const sites = store.state?.siteConfigs ?? [];
+  return sites.find((s) => s.name === source)?.key ?? '';
+}
+
 function openDetail(id: string, title: string, vod: Vod | null = null) {
   currentTitle = title;
   currentVod = vod ?? { id, name: title };
@@ -400,22 +450,57 @@ function openDetail(id: string, title: string, vod: Vod | null = null) {
   void recordHistory(currentVod, 0).then(() => store.init());
   overlay = 'detail';
   void renderTab();
+
+  // 蜘蛛站点的首页/搜索结果通常不带选集，异步补一次 detailContent。
+  const key = siteKeyOf(currentVod.source);
+  if (key && !currentVod.playUrl) {
+    void fetchDetail(key, currentVod.id, currentVod)
+      .then((full) => {
+        if (overlay !== 'detail' || currentVod?.id !== full.id) return;
+        currentVod = full;
+        currentEpisodes = parseEpisodes(full);
+        void renderTab();
+      })
+      .catch(() => {});
+  }
 }
 
-function openPlayer(title: string, url = '') {
+/** 判断是否为可直接播放的地址（http(s)/magnet/本地文件）。 */
+function isDirectUrl(url: string): boolean {
+  return /^(https?:\/\/|magnet:|\/|file:)/i.test(url);
+}
+
+/**
+ * 进入播放器前解析地址：蜘蛛站点返回的选集地址可能是内部 id，
+ * 需要 playerContent 换成真实直链。解析失败时仍用原地址尝试播放。
+ */
+async function enterPlayer(title: string, url: string) {
   currentTitle = title;
   currentPlayUrl = url;
   if (!currentEpisodes.length) currentEpisodes = [];
+
+  const key = siteKeyOf(currentVod?.source);
+  if (url && !isDirectUrl(url) && key) {
+    const flag = currentVod?.playFrom?.split('$$$')[0] ?? '';
+    try {
+      const resolved = await resolvePlay(key, flag, url);
+      if (resolved?.url) currentPlayUrl = resolved.url;
+    } catch {
+      // 解析失败保留原地址
+    }
+  }
   overlay = 'player';
   void renderTab();
+}
+
+function openPlayer(title: string, url = '') {
+  void enterPlayer(title, url);
 }
 
 function playEpisode(index: number) {
   const ep = currentEpisodes[index];
   if (!ep) return;
-  currentPlayUrl = ep.url;
-  currentTitle = ep.name || currentTitle;
-  void renderTab();
+  void enterPlayer(ep.name || currentTitle, ep.url);
 }
 
 function goBack() {

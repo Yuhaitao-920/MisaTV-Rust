@@ -202,6 +202,7 @@ pub async fn fetch_home<R: tauri::Runtime>(
     let state = store.snapshot();
     let sites: Vec<SiteConfig> = state
         .site_configs
+        .clone()
         .into_iter()
         .filter(|s| s.enabled && site_key.as_ref().is_none_or(|k| &s.key == k))
         .collect();
@@ -255,7 +256,108 @@ pub async fn fetch_home<R: tauri::Runtime>(
         }
     }
     log::info!("首页加载完成: {} 个站点, {} 条数据", site_count, result.list.len());
+
+    // 仅默认首页（全站点、第一页、无分类）写缓存，供下次冷启动秒开。
+    if site_key.is_none() && type_id.is_none() && page.unwrap_or(1) <= 1 {
+        if let Ok(dir) = app.path().app_data_dir() {
+            let mut keys: Vec<String> = state
+                .site_configs
+                .iter()
+                .filter(|s| s.enabled)
+                .map(|s| s.key.clone())
+                .collect();
+            keys.sort();
+            services::home_cache::save(&dir, &keys, &result);
+        }
+    }
     Ok(result)
+}
+
+/// 通过站点 key 找到配置，供详情/播放复用。
+fn find_site(state: &AppState, key: &str) -> Result<SiteConfig, String> {
+    state
+        .site_configs
+        .iter()
+        .find(|s| s.key == key)
+        .cloned()
+        .ok_or_else(|| format!("未找到站点: {key}"))
+}
+
+/// 获取影片详情与选集。csp_ 蜘蛛站点走 detailContent，普通站点走 CMS。
+#[tauri::command]
+pub async fn fetch_detail<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    store: State<'_, StateStore>,
+    site_key: String,
+    id: String,
+    fallback: Vod,
+) -> Result<Vod, String> {
+    let state = store.snapshot();
+    let site = match find_site(&state, &site_key) {
+        Ok(s) => s,
+        Err(e) => return Ok(fallback), // 站点不在配置里：直接用首页/搜索已带的 Vod
+    };
+    if !is_spider(&site) {
+        return Ok(fallback); // 普通站点：Vod 里已含 playUrl
+    }
+    let spider_url = state.spider_url.clone();
+    if spider_url.is_empty() {
+        return Ok(fallback);
+    }
+    match services::spider_runtime::detail(&app, &site, &spider_url, &id).await {
+        Ok(list) => list.list.into_iter().next().ok_or_else(|| "蜘蛛未返回详情数据".to_string()),
+        Err(e) => {
+            log::warn!("蜘蛛详情失败，回退首页数据: {e}");
+            Ok(fallback)
+        }
+    }
+}
+
+/// 解析真实播放地址。csp_ 蜘蛛站点走 playerContent，普通站点直接用 URL。
+#[tauri::command]
+pub async fn resolve_play<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    store: State<'_, StateStore>,
+    site_key: String,
+    flag: String,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    let state = store.snapshot();
+    let site = find_site(&state, &site_key)?;
+    let spider_url = state.spider_url.clone();
+    if is_spider(&site) {
+        if spider_url.is_empty() {
+            return Err("尚未导入蜘蛛加固壳，无法解析播放地址".to_string());
+        }
+        services::spider_runtime::play(&app, &site, &spider_url, &flag, &id).await
+    } else {
+        Ok(serde_json::json!({ "url": id, "flag": flag }))
+    }
+}
+
+fn is_spider(site: &SiteConfig) -> bool {
+    site.site_type == 3 || site.api.starts_with("csp_") || site.api.starts_with("com.github.catvod")
+}
+
+/// 冷启动时读取上次首页结果，让界面先显示数据，后台再静默刷新。
+/// 只有启用站点集合未变化时才命中，避免订阅变更后展示旧数据。
+#[tauri::command]
+pub fn fetch_home_cached<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    store: State<'_, StateStore>,
+) -> Option<VodList> {
+    let state = store.snapshot();
+    let mut keys: Vec<String> = state
+        .site_configs
+        .iter()
+        .filter(|s| s.enabled)
+        .map(|s| s.key.clone())
+        .collect();
+    keys.sort();
+    app.path()
+        .app_data_dir()
+        .ok()
+        .and_then(|dir| services::home_cache::load(&dir, &keys))
 }
 
 #[tauri::command]

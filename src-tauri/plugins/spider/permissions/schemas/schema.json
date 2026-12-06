@@ -295,18 +295,6 @@
       "type": "string",
       "oneOf": [
         {
-          "description": "Enables the invoke command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-invoke",
-          "markdownDescription": "Enables the invoke command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the invoke command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-invoke",
-          "markdownDescription": "Denies the invoke command without any pre-configured scope."
-        },
-        {
           "description": "Enables the invoke_spider command without any pre-configured scope.",
           "type": "string",
           "const": "allow-invoke-spider",

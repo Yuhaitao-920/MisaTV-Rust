@@ -155,6 +155,21 @@ export async function fetchHome(
   });
 }
 
+/** 冷启动读首页缓存，命中则立即返回，供界面秒开。 */
+export async function fetchHomeCached(): Promise<VodList | null> {
+  return invoke<VodList | null>('fetch_home_cached');
+}
+
+/** 通过蜘蛛 detailContent 获取详情与选集；普通站点回退传入的 Vod。 */
+export async function fetchDetail(siteKey: string, id: string, fallback: Vod): Promise<Vod> {
+  return invoke<Vod>('fetch_detail', { siteKey, id, fallback });
+}
+
+/** 通过蜘蛛 playerContent 解析真实播放地址。 */
+export async function resolvePlay(siteKey: string, flag: string, id: string): Promise<{ url: string; flag?: string; header?: string }> {
+  return invoke<{ url: string; flag?: string; header?: string }>('resolve_play', { siteKey, flag, id });
+}
+
 export async function searchVods(keyword: string): Promise<Vod[]> {
   return invoke<Vod[]>('search_vods', { keyword });
 }

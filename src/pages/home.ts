@@ -22,8 +22,12 @@ export function renderHome(vods: Vod[], categories: VodCategory[], siteNames: st
       </div>
 
       <div class="site-row">
-        <span class="site-pill"><span class="dot"></span>${siteNames[0] ? escapeHtml(siteNames[0]) : '未导入站点'}</span>
-        <span class="site-count">${siteNames.length} 个可用站点</span>
+        <button class="site-pill" data-action="site-manager" title="管理站点 / 导入订阅">
+          <span class="dot"></span>${siteNames[0] ? escapeHtml(siteNames[0]) : '未导入站点'}
+        </button>
+        <button class="site-count" data-action="site-manager" title="管理站点 / 导入订阅">
+          ${siteNames.length} 个可用站点
+        </button>
       </div>
 
       <div class="chips">
@@ -68,6 +72,7 @@ export function bindHome(
     openDetail: (id: string, title: string) => void;
     openImport: () => void;
     onCategory: (typeId: string) => void;
+    onSiteManager?: () => void;
   },
 ) {
   root.querySelectorAll<HTMLButtonElement>('[data-category]').forEach((btn) => {
@@ -81,4 +86,7 @@ export function bindHome(
     btn.addEventListener('click', () => handlers.openDetail(btn.dataset.id ?? '', btn.dataset.title ?? ''));
   });
   root.querySelector('[data-action="add-source"]')?.addEventListener('click', handlers.openImport);
+  root.querySelectorAll('[data-action="site-manager"]').forEach((btn) => {
+    btn.addEventListener('click', () => (handlers.onSiteManager ?? handlers.openImport)());
+  });
 }
