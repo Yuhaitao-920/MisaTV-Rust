@@ -1,5 +1,6 @@
 import {
   netdiskQr, netdiskPoll, webdavList, parseMagnet, probeRange,
+  spiderRuntimes, spiderShellInfo, syncCreate, syncJoin, syncCommand, syncList,
   type QrSession, type WebDavEntry, defaultSettings, type AppSettings,
 } from '../api';
 
@@ -37,11 +38,17 @@ export function renderFeatures(handlers: FeatureHandlers = {}): string {
         <div class="setting-item" data-feature="relay"><span class="setting-item__label">本机中继说明</span><span class="setting-item__value">›</span></div>
       </div>
 
+      <div class="panel setting-group">
+        <div class="panel__title">蜘蛛运行时</div>
+        <div class="setting-item" data-feature="spider"><span class="setting-item__label">运行时状态与加固壳</span><span class="setting-item__value">›</span></div>
+        <div class="setting-item" data-feature="epg"><span class="setting-item__label">EPG 节目单</span><span class="setting-item__value">›</span></div>
+      </div>
+
       <div class="panel">
         <div class="panel__title">一起看</div>
-        <div class="setting-item" data-feature="syncplay"><span class="setting-item__label">Syncplay 房间</span><span class="setting-item__value">待接入 ›</span></div>
+        <div class="setting-item" data-feature="syncplay"><span class="setting-item__label">Syncplay 房间</span><span class="setting-item__value">›</span></div>
       </div>
-      <div class="empty">网盘/WebDAV/BT 需由使用者自行提供接口与凭据；本项目不内置任何服务。</div>
+      <div class="empty">网盘/WebDAV/BT/蜘蛛引擎需由使用者自行提供接口与凭据；本项目不内置任何服务或影视源。</div>
     </div>`;
 }
 
@@ -183,6 +190,96 @@ function relayDialog() {
   `).querySelector('[data-close]')?.addEventListener('click', (e) => (e.target as HTMLElement).closest('.overlay')?.remove());
 }
 
+async function spiderDialog() {
+  const el = dialog('蜘蛛运行时', `<div id="sp-result">检测中…</div>
+    <div class="dialog__actions"><button class="btn-primary" data-close>关闭</button></div>`);
+  el.querySelector('[data-close]')?.addEventListener('click', () => el.remove());
+  const result = el.querySelector<HTMLElement>('#sp-result')!;
+  try {
+    const runtimes = await spiderRuntimes();
+    const shell = await spiderShellInfo();
+    result.innerHTML = `
+      ${runtimes.map((r) => `
+        <div class="setting-item">
+          <span class="setting-item__label">${esc(r.name)}<small>${esc(r.note)}</small></span>
+          <span class="setting-item__value" style="color:${r.available ? 'var(--accent)' : 'var(--text-faint)'}">${r.available ? '可用' : '不可用'}</span>
+        </div>`).join('')}
+      <div class="panel__title" style="margin-top:12px">加固壳 JAR</div>
+      <div style="font-size:11px;color:var(--text-faint);line-height:1.6">
+        ${shell.present ? `已放置（${(shell.size / 1024).toFixed(0)} KB）${shell.mainClass ? ` · 入口 ${esc(shell.mainClass)}` : ''}` : '未放置 shell-real.jar'}
+      </div>
+      <p style="font-size:11px;color:var(--text-faint)">放入路径：${esc(shell.path)}。本项目不内置加固壳与脚本引擎。</p>`;
+  } catch (e) { result.textContent = `检测失败：${String(e)}`; }
+}
+
+function epgDialog() {
+  const el = dialog('EPG 节目单', `
+    <p>填写 XMLTV 格式的 EPG 地址（http/https）或直接粘贴 XML 内容。</p>
+    <input id="epg-url" class="dialog-input" placeholder="https://…/epg.xml" />
+    <input id="epg-channel" class="dialog-input" placeholder="频道过滤关键字（可选）" style="margin-top:8px" />
+    <div id="epg-result" style="margin-top:14px;max-height:300px;overflow:auto;font-size:12px"></div>
+    <div class="dialog__actions"><button class="btn-ghost" data-close>关闭</button><button class="btn-primary" data-go>加载</button></div>
+  `);
+  el.querySelector('[data-close]')?.addEventListener('click', () => el.remove());
+  el.querySelector('[data-go]')?.addEventListener('click', async () => {
+    const url = el.querySelector<HTMLInputElement>('#epg-url')!.value.trim();
+    const channel = el.querySelector<HTMLInputElement>('#epg-channel')!.value.trim();
+    const result = el.querySelector<HTMLElement>('#epg-result')!;
+    if (!url) { result.textContent = '请填写地址'; return; }
+    result.textContent = '加载中…';
+    try {
+      const list = url.startsWith('<') ? [] : await (await import('../api')).epgFetch(url, channel || undefined);
+      result.innerHTML = list.length
+        ? list.slice(0, 100).map((p) => `
+            <div class="list-row" style="padding:8px 10px">
+              <div class="list-row__body">
+                <div class="list-row__title">${esc(p.title)}</div>
+                <div class="list-row__sub">${esc(p.start)} - ${esc(p.stop)} · ${esc(p.channel)}</div>
+              </div>
+            </div>`).join('')
+        : '<div class="empty">没有节目数据（XMLTV 需可访问）</div>';
+    } catch (e) { result.textContent = `失败：${String(e)}`; }
+  });
+}
+
+async function syncplayDialog() {
+  const el = dialog('Syncplay 一起看', `<div id="sp-result">加载中…</div>
+    <div class="dialog__actions"><button class="btn-ghost" data-close>关闭</button></div>`);
+  el.querySelector('[data-close]')?.addEventListener('click', () => el.remove());
+  const result = el.querySelector<HTMLElement>('#sp-result')!;
+  const render = async () => {
+    const rooms = await syncList();
+    result.innerHTML = `
+      <div class="setting-item"><span class="setting-item__label">我的昵称</span></div>
+      <input id="sp-user" class="dialog-input" value="观众" />
+      <div class="setting-item" style="margin-top:10px"><span class="setting-item__label">创建房间</span></div>
+      <input id="sp-name" class="dialog-input" placeholder="房间名" />
+      <div class="dialog__actions"><button class="btn-primary" data-create>创建</button></div>
+      <div class="panel__title" style="margin-top:14px">房间列表</div>
+      ${rooms.length ? rooms.map((r) => `
+        <div class="list-row" data-room="${esc(r.id)}">
+          <div class="list-row__body"><div class="list-row__title">${esc(r.name)}</div><div class="list-row__sub">${r.members.length} 人 · ${r.playing ? '播放中' : '暂停'} · ${r.position.toFixed(0)}s</div></div>
+        </div>`).join('') : '<div class="empty">暂无房间</div>'}
+    `;
+    result.querySelector('[data-create]')?.addEventListener('click', async () => {
+      const name = result.querySelector<HTMLInputElement>('#sp-name')!.value.trim();
+      const user = result.querySelector<HTMLInputElement>('#sp-user')!.value.trim() || '观众';
+      if (!name) return;
+      await syncCreate(name, '', user);
+      await render();
+    });
+    result.querySelectorAll<HTMLElement>('[data-room]').forEach((row) => {
+      row.addEventListener('click', async () => {
+        const user = result.querySelector<HTMLInputElement>('#sp-user')!.value.trim() || '观众';
+        const room = await syncJoin(row.dataset.room!, user);
+        await syncCommand(room.id, 'play', 0, user);
+        await render();
+      });
+    });
+  };
+  try { await render(); } catch (e) { result.textContent = `失败：${String(e)}`; }
+}
+
 export function bindFeatures(root: HTMLElement, handlers: FeatureHandlers = {}) {
   root.querySelectorAll<HTMLElement>('[data-feature]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -191,7 +288,9 @@ export function bindFeatures(root: HTMLElement, handlers: FeatureHandlers = {}) 
         case 'webdav': webdavDialog(handlers); break;
         case 'bt': btDialog(); break;
         case 'relay': relayDialog(); break;
-        case 'syncplay': break;
+        case 'spider': void spiderDialog(); break;
+        case 'epg': epgDialog(); break;
+        case 'syncplay': void syncplayDialog(); break;
       }
     });
   });

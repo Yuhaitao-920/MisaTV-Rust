@@ -1,5 +1,5 @@
 use futures::future::join_all;
-use tauri::State;
+use tauri::{Manager, State};
 
 use crate::{
     models::{AppState, FavoriteItem, HistoryItem, SiteConfig, Vod, VodList},
@@ -270,4 +270,72 @@ pub fn parse_magnet(uri: String) -> Result<services::bt::BtInfo, String> {
 #[tauri::command]
 pub async fn probe_range(url: String) -> Result<services::bt::BtStream, String> {
     services::bt::probe_range(&url).await
+}
+
+// ---------- 阶段6：蜘蛛运行时 / Syncplay / EPG ----------
+
+#[tauri::command]
+pub fn spider_runtimes() -> Vec<services::spider::RuntimeInfo> {
+    services::spider::detect()
+}
+
+#[tauri::command]
+pub async fn spider_execute(
+    config: services::spider::SpiderConfig,
+    app: tauri::AppHandle,
+) -> Result<serde_json::Value, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    services::spider::execute(&config, &dir).await
+}
+
+#[tauri::command]
+pub fn spider_shell_info() -> services::spider::jar::ShellInfo {
+    services::spider::jar::shell_info()
+}
+
+#[tauri::command]
+pub async fn epg_fetch(url: String, channel: Option<String>) -> Result<Vec<services::epg::Programme>, String> {
+    services::epg::fetch(&url, channel.as_deref()).await
+}
+
+#[tauri::command]
+pub fn epg_parse(xml: String, channel: Option<String>) -> Result<Vec<services::epg::Programme>, String> {
+    services::epg::parse_xmltv(&xml, channel.as_deref())
+}
+
+#[tauri::command]
+pub fn sync_create(
+    state: State<'_, services::sync::SyncState>,
+    name: String,
+    media: String,
+    user: String,
+) -> services::sync::SyncRoom {
+    state.create(name, media, user)
+}
+
+#[tauri::command]
+pub fn sync_join(
+    state: State<'_, services::sync::SyncState>,
+    id: String,
+    user: String,
+) -> Result<services::sync::SyncRoom, String> {
+    state.join(&id, user)
+}
+
+#[tauri::command]
+pub fn sync_command(
+    state: State<'_, services::sync::SyncState>,
+    cmd: services::sync::SyncCommand,
+) -> Result<services::sync::SyncRoom, String> {
+    state.command(cmd)
+}
+
+#[tauri::command]
+pub fn sync_list(state: State<'_, services::sync::SyncState>) -> Vec<services::sync::SyncRoom> {
+    state.list()
+}
+
+#[tauri::command]
+pub fn sync_position(state: State<'_, services::sync::SyncState>, id: String) -> Option<f64> {
+    state.current_position(&id)
 }

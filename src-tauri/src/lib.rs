@@ -13,6 +13,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("app data dir unavailable");
             app.manage(state::StateStore::load(dir.join("state.json")));
+            app.manage(services::sync::SyncState::default());
             services::relay::start();
             Ok(())
         })
@@ -39,6 +40,16 @@ pub fn run() {
             commands::save_webdav,
             commands::parse_magnet,
             commands::probe_range,
+            commands::spider_runtimes,
+            commands::spider_execute,
+            commands::spider_shell_info,
+            commands::epg_fetch,
+            commands::epg_parse,
+            commands::sync_create,
+            commands::sync_join,
+            commands::sync_command,
+            commands::sync_list,
+            commands::sync_position,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MisaTV-Rust");

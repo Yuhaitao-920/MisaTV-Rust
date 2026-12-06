@@ -1,6 +1,9 @@
 pub mod bt;
 pub mod cms;
+pub mod epg;
 pub mod live;
 pub mod netdisk;
 pub mod relay;
+pub mod spider;
+pub mod sync;
 pub mod webdav;

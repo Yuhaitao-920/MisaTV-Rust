@@ -253,3 +253,23 @@ export async function parseMagnet(uri: string): Promise<BtInfo> {
 export async function probeRange(url: string): Promise<BtStream> {
   return invoke<BtStream>('probe_range', { url });
 }
+
+// ---------- 阶段6：蜘蛛运行时 / Syncplay / EPG ----------
+export interface RuntimeInfo { kind: string; name: string; available: boolean; path: string; note: string; }
+export interface ShellInfo { present: boolean; path: string; size: number; mainClass: string; }
+export interface SpiderConfig { kind: string; script: string; engine?: string; action: string; params: unknown; }
+export interface Programme { channel: string; title: string; start: string; stop: string; desc: string; category: string; }
+export interface SyncRoom { id: string; name: string; media: string; members: string[]; playing: boolean; position: number; updatedAt: number; }
+
+export async function spiderRuntimes(): Promise<RuntimeInfo[]> { return invoke<RuntimeInfo[]>('spider_runtimes'); }
+export async function spiderShellInfo(): Promise<ShellInfo> { return invoke<ShellInfo>('spider_shell_info'); }
+export async function spiderExecute(config: SpiderConfig): Promise<unknown> { return invoke<unknown>('spider_execute', { config }); }
+export async function epgFetch(url: string, channel?: string): Promise<Programme[]> { return invoke<Programme[]>('epg_fetch', { url, channel: channel ?? null }); }
+export async function epgParse(xml: string, channel?: string): Promise<Programme[]> { return invoke<Programme[]>('epg_parse', { xml, channel: channel ?? null }); }
+export async function syncCreate(name: string, media: string, user: string): Promise<SyncRoom> { return invoke<SyncRoom>('sync_create', { name, media, user }); }
+export async function syncJoin(id: string, user: string): Promise<SyncRoom> { return invoke<SyncRoom>('sync_join', { id, user }); }
+export async function syncCommand(room: string, action: string, position = 0, user = ''): Promise<SyncRoom> {
+  return invoke<SyncRoom>('sync_command', { cmd: { room, action, position, user } });
+}
+export async function syncList(): Promise<SyncRoom[]> { return invoke<SyncRoom[]>('sync_list'); }
+export async function syncPosition(id: string): Promise<number | null> { return invoke<number | null>('sync_position', { id }); }
