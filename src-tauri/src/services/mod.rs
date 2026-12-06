@@ -1,3 +1,4 @@
+pub mod app_log;
 pub mod bt;
 pub mod cms;
 pub mod epg;

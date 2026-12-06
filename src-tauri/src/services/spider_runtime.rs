@@ -118,8 +118,10 @@ async fn load_site<R: Runtime>(
         instance_key: key.clone(),
     }).map_err(|e| e.to_string())?;
     if res.ok {
+        log::info!("蜘蛛 {} 加载成功: {}", site.name, jar.display());
         Ok(key)
     } else {
+        log::error!("蜘蛛 {} 加载失败: {}", site.name, res.error);
         Err(res.error)
     }
 }
@@ -137,8 +139,10 @@ async fn call<R: Runtime>(
         instance_key: instance_key.to_string(),
     }).map_err(|e| e.to_string())?;
     if res.ok {
+        log::info!("蜘蛛调用 {} 成功, 返回 {} 字节", method, res.data.len());
         Ok(res.data)
     } else {
+        log::error!("蜘蛛调用 {} 失败: {}", method, res.error);
         Err(res.error)
     }
 }

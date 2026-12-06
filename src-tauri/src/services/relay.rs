@@ -10,7 +10,7 @@ pub fn start() {
         let server = match Server::http("127.0.0.1:9978") {
             Ok(s) => s,
             Err(e) => {
-                eprintln!("[relay] 无法监听 127.0.0.1:9978: {e}");
+                log::error!("[relay] 无法监听 127.0.0.1:9978: {e}");
                 return;
             }
         };
@@ -21,7 +21,7 @@ pub fn start() {
         {
             Ok(c) => c,
             Err(e) => {
-                eprintln!("[relay] 创建 HTTP 客户端失败: {e}");
+                log::error!("[relay] 创建 HTTP 客户端失败: {e}");
                 return;
             }
         };

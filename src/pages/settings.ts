@@ -6,6 +6,7 @@ export interface SettingsHandlers {
   onTheme?: () => void;
   onBackupExport?: () => void;
   onBackupImport?: () => void;
+  onLogExport?: () => void;
   onSiteCheck?: () => void;
   onTombstone?: () => void;
   onAbout?: () => void;
@@ -65,6 +66,7 @@ export function renderSettings(settings?: AppSettings, theme = 'dark'): string {
         <div class="panel__title">数据</div>
         <div class="setting-item" data-action="backup-export"><span class="setting-item__label">备份导出</span><span class="setting-item__value">›</span></div>
         <div class="setting-item" data-action="backup-import"><span class="setting-item__label">备份导入</span><span class="setting-item__value">›</span></div>
+        <div class="setting-item" data-action="log-export"><span class="setting-item__label">导出运行日志<small>按天保存，自动保留最近 7 天</small></span><span class="setting-item__value">›</span></div>
         <div class="setting-item" data-action="about"><span class="setting-item__label">关于与免责声明</span><span class="setting-item__value">›</span></div>
       </div>
       <div class="empty">设置实时保存于本机，重启后保持。</div>
@@ -80,6 +82,7 @@ export function bindSettings(root: HTMLElement, handlers: SettingsHandlers = {})
   action('theme', handlers.onTheme);
   action('backup-export', handlers.onBackupExport);
   action('backup-import', handlers.onBackupImport);
+  action('log-export', handlers.onLogExport);
   action('about', handlers.onAbout);
 
   root.querySelectorAll<HTMLElement>('[data-setting]').forEach((row) => {

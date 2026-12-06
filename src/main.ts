@@ -3,6 +3,7 @@ import {
   acceptEula,
   clearSearchHistory,
   exportBackup,
+  exportLogs,
   fetchHome,
   importBackup,
   importLive,
@@ -320,6 +321,14 @@ async function renderTab() {
             renderBackupDialog(json);
           } catch (e) {
             showToast(`导出失败：${String(e)}`);
+          }
+        },
+        onLogExport: async () => {
+          try {
+            const path = await exportLogs();
+            showToast(`日志已导出：${path}`);
+          } catch (e) {
+            showToast(`导出日志失败：${String(e)}`);
           }
         },
         onBackupImport: () =>

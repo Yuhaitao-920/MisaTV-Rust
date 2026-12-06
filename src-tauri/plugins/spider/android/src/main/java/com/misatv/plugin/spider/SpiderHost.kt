@@ -31,6 +31,15 @@ internal class SpiderHost(private val activity: Activity) {
     private data class SpiderHolder(val instance: Any, val clazz: Class<*>, val loader: ClassLoader)
 
     private val appContext: Context = activity.applicationContext
+
+    init {
+        // 与 Tauri app_data_dir()/logs 对齐：dataDir/<packageName>/logs
+        try {
+            val dir = File(File(appContext.applicationInfo.dataDir, activity.packageName), "logs")
+            com.github.catvod.crawler.SpiderDebug.setLogDir(dir)
+        } catch (_: Throwable) {}
+    }
+
     private val loaders = ConcurrentHashMap<String, ClassLoader>()
     private val spiders = ConcurrentHashMap<String, SpiderHolder>()
     private val initializedShells: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -452,7 +461,10 @@ internal class SpiderHost(private val activity: Activity) {
     // ------------------------------------------------------------------
     private fun ok(data: Any?, port: Int = 0): Map<String, Any?> =
         mapOf("ok" to true, "data" to (data ?: ""), "proxyPort" to port)
-    private fun err(msg: String): Map<String, Any?> = mapOf("ok" to false, "error" to msg)
+    private fun err(msg: String): Map<String, Any?> {
+        com.github.catvod.crawler.SpiderDebug.log(msg)
+        return mapOf("ok" to false, "error" to msg)
+    }
 
     private fun errorChain(t: Throwable): String {
         val parts = mutableListOf<String>(); var cur: Throwable? = t; var hops = 0

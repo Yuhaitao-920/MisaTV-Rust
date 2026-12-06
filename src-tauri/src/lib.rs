@@ -13,6 +13,8 @@ pub fn run() {
         .plugin(tauri_plugin_spider::init())
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("app data dir unavailable");
+            services::app_log::init(&dir.join("logs"));
+            log::info!("MisaTV-Rust 启动, 数据目录: {}", dir.display());
             app.manage(state::StateStore::load(dir.join("state.json")));
             app.manage(services::sync::SyncState::default());
             services::relay::start();
@@ -53,6 +55,7 @@ pub fn run() {
             commands::sync_command,
             commands::sync_list,
             commands::sync_position,
+            commands::export_logs,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MisaTV-Rust");

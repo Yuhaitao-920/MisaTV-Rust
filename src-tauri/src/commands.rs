@@ -55,6 +55,7 @@ pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> 
 
     // 完整 TVBox 配置附带直播源与加固壳地址，一并导入
     let lives = cms::parse_lives(&body);
+    let lives_len_for_log = lives.len();
     if !lives.is_empty() {
         // 合并而非覆盖：保留用户已有频道，按 url 去重
         for ch in lives {
@@ -70,9 +71,16 @@ pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> 
             }
         }
     }
+    let spider_url_for_log = next.spider_url.clone();
 
     let count = sites.len();
     store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    log::info!(
+        "导入订阅完成: {} 个站点, {} 个直播频道, spider={}",
+        count,
+        lives_len_for_log,
+        if spider_url_for_log.is_empty() { "无" } else { "有" }
+    );
     Ok(count)
 }
 
@@ -201,16 +209,16 @@ pub async fn fetch_home<R: tauri::Runtime>(
         page_count: 1,
     };
 
-    for site in sites {
+    for site in &sites {
         let part = if site.site_type == 3 || site.api.starts_with("csp_") {
             if spider_url.is_empty() {
                 continue;
             }
             services::spider_runtime::fetch_home(
-                &app, &site, &spider_url, type_id.as_deref(), result.page,
+                &app, site, &spider_url, type_id.as_deref(), result.page,
             ).await
         } else {
-            cms::fetch_home(&site, type_id.as_deref(), result.page).await
+            cms::fetch_home(site, type_id.as_deref(), result.page).await
         };
         match part {
             Ok(part) => {
@@ -220,9 +228,13 @@ pub async fn fetch_home<R: tauri::Runtime>(
                 result.page_count = result.page_count.max(part.page_count);
                 result.list.extend(part.list);
             }
-            Err(_) => continue,
+            Err(e) => {
+                log::warn!("首页站点 {} 取数据失败: {}", site.name, e);
+                continue;
+            }
         }
     }
+    log::info!("首页加载完成: {} 个站点, {} 条数据", sites.len(), result.list.len());
     Ok(result)
 }
 
@@ -253,8 +265,12 @@ pub async fn search_vods<R: tauri::Runtime>(
         } else {
             cms::search(site, &keyword).await
         };
-        if let Ok(part) = part { all.extend(part.list); }
+        match part {
+            Ok(part) => all.extend(part.list),
+            Err(e) => log::warn!("搜索站点 {} 失败: {}", site.name, e),
+        }
     }
+    log::info!("搜索 \"{}\" 完成: {} 个站点, {} 条结果", keyword, sites.len(), all.len());
 
     let mut seen = std::collections::HashSet::new();
     all.retain(|vod| {
@@ -387,4 +403,45 @@ pub fn sync_list(state: State<'_, services::sync::SyncState>) -> Vec<services::s
 #[tauri::command]
 pub fn sync_position(state: State<'_, services::sync::SyncState>, id: String) -> Option<f64> {
     state.current_position(&id)
+}
+
+/// 把最近 7 天的运行日志复制到可访问目录，返回目标目录路径。
+#[tauri::command]
+pub fn export_logs(app: tauri::AppHandle) -> Result<String, String> {
+    use std::{fs, path::PathBuf};
+
+    let src = services::app_log::log_dir(&app).ok_or_else(|| "无法定位日志目录".to_string())?;
+    if !src.exists() {
+        return Err("暂无运行日志".to_string());
+    }
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(p) = app.path().download_dir() {
+        candidates.push(p.join("MisaTV-logs"));
+    }
+    if let Ok(p) = app.path().document_dir() {
+        candidates.push(p.join("MisaTV-logs"));
+    }
+    if let Ok(p) = app.path().app_data_dir() {
+        candidates.push(p.join("logs_export"));
+    }
+    let dest = candidates
+        .into_iter()
+        .find(|p| fs::create_dir_all(p).is_ok())
+        .ok_or_else(|| "无法创建日志导出目录".to_string())?;
+
+    let mut copied = 0usize;
+    for entry in fs::read_dir(&src).map_err(|e| e.to_string())? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().and_then(|s| s.to_str()) != Some("log") {
+            continue;
+        }
+        if let Some(name) = path.file_name() {
+            if fs::copy(&path, dest.join(name)).is_ok() {
+                copied += 1;
+            }
+        }
+    }
+    log::info!("导出运行日志 {} 个文件到 {}", copied, dest.display());
+    Ok(format!("{}（{} 个文件）", dest.display(), copied))
 }

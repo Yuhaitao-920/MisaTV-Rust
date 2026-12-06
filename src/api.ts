@@ -191,6 +191,11 @@ export async function importBackup(json: string): Promise<number> {
   return invoke<number>('import_backup', { json });
 }
 
+/** 导出最近 7 天的运行日志到可访问目录，返回目标路径。 */
+export async function exportLogs(): Promise<string> {
+  return invoke<string>('export_logs');
+}
+
 export interface PlaybackState {
   timePos: number;
   duration: number;
