@@ -4,6 +4,8 @@ import { defaultSettings } from '../api';
 export interface SettingsHandlers {
   onImport?: () => void;
   onTheme?: () => void;
+  onViewMode?: () => void;
+  viewMode?: string;
   onBackupExport?: () => void;
   onBackupImport?: () => void;
   onLogExport?: () => void;
@@ -29,7 +31,7 @@ function valueRow(key: keyof AppSettings, label: string, value: string): string 
     </div>`;
 }
 
-export function renderSettings(settings?: AppSettings, theme = 'dark'): string {
+export function renderSettings(settings?: AppSettings, theme = 'dark', viewMode = 'phone'): string {
   const s = settings ?? defaultSettings;
   return `
     <div class="page" id="page-settings">
@@ -45,6 +47,7 @@ export function renderSettings(settings?: AppSettings, theme = 'dark'): string {
       <div class="panel setting-group">
         <div class="panel__title">外观</div>
         <div class="setting-item" data-action="theme"><span class="setting-item__label">主题</span><span class="setting-item__value">${{ light: '浅色', dark: '深色', system: '跟随系统' }[theme] ?? '深色'}</span></div>
+        <div class="setting-item" data-action="view-mode"><span class="setting-item__label">界面样式<small>手机界面 / TV 沉浸界面</small></span><span class="setting-item__value">${viewMode === 'immersive' ? 'TV 沉浸' : '手机'} ›</span></div>
         <div class="setting-item" data-action="seed"><span class="setting-item__label">主题色</span><span class="setting-item__value">浅绿 ›</span></div>
         ${toggleRow('immersiveMode', '沉浸观影模式', s.immersiveMode, '播放时隐藏状态栏')}
         ${valueRow('homeColumns', '首页列数', `${s.homeColumns} 列`)}
@@ -80,6 +83,7 @@ export function bindSettings(root: HTMLElement, handlers: SettingsHandlers = {})
   action('site-check', handlers.onSiteCheck);
   action('tombstone', handlers.onTombstone);
   action('theme', handlers.onTheme);
+  action('view-mode', handlers.onViewMode);
   action('backup-export', handlers.onBackupExport);
   action('backup-import', handlers.onBackupImport);
   action('log-export', handlers.onLogExport);

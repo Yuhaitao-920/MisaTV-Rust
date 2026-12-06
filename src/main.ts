@@ -23,6 +23,7 @@ import {
 import { bindNav, renderNav, type TabKey } from './components/nav';
 import { store } from './store';
 import { bindHome, renderHome } from './pages/home';
+import { bindImmersive, renderImmersiveHome } from './pages/immersive';
 import { bindSearch, renderSearch } from './pages/search';
 import { bindLive, renderLive } from './pages/live';
 import { bindLibrary, renderLibrary, type LibraryTab } from './pages/library';
@@ -62,7 +63,28 @@ let activeSiteKey: string | null = (() => {
 let activeCategoryId: string | null = null;
 /** 首页渲染代次：后台异步结果只覆盖最新一次渲染，避免旧请求覆盖分类切换。 */
 let homeGeneration = 0;
+/** 界面模式：phone=普通手机界面（pages），immersive=TV 沉浸界面。对齐上游两套 UI。 */
+type ViewMode = 'phone' | 'immersive';
+let viewMode: ViewMode = (() => {
+  try {
+    return localStorage.getItem('misatv.viewMode') === 'immersive' ? 'immersive' : 'phone';
+  } catch {
+    return 'phone';
+  }
+})();
 let libraryTab: LibraryTab = 'history';
+
+/** 切换界面模式并持久化，随即重绘。 */
+function setViewMode(mode: ViewMode) {
+  viewMode = mode;
+  try {
+    localStorage.setItem('misatv.viewMode', mode);
+  } catch {
+    // 忽略
+  }
+  document.documentElement.dataset.view = mode;
+  void renderTab();
+}
 
 function shell(): string {
   return `
@@ -279,6 +301,7 @@ function escapeHtml(s: string) {
 
 function render() {
   document.documentElement.dataset.theme = store.state?.theme ?? 'dark';
+  document.documentElement.dataset.view = viewMode;
   app.innerHTML = shell();
   void renderTab();
   if (store.state && !store.state.eulaAccepted) renderEula();
@@ -291,6 +314,22 @@ function render() {
 function paintHome(host: HTMLElement, list: VodList, loading = false, activeSiteName?: string) {
   listCache = list.list;
   const siteNames = store.state?.sites ?? [];
+
+  if (viewMode === 'immersive') {
+    host.innerHTML = renderImmersiveHome(
+      list, activeSiteName ?? '全部站点', activeCategoryId, list.categories, loading,
+    );
+    bindImmersive(host, {
+      openDetail: (id, title) => {
+        const vod = listCache.find((v) => v.id === id) ?? { id, name: title };
+        openDetail(id, title, vod);
+      },
+      onPickSource: () => homeHandlers(host).onSiteManager(),
+      onCategory: (typeId) => homeHandlers(host).onCategory(typeId),
+    });
+    return;
+  }
+
   host.innerHTML = renderHome(list.list, list.categories, siteNames, {
     activeSiteName,
     activeCategoryId: activeCategoryId,
@@ -561,9 +600,10 @@ async function renderTab() {
       });
       break;
     case 'settings':
-      host.innerHTML = renderSettings(store.state?.settings, store.state?.theme ?? 'dark');
+      host.innerHTML = renderSettings(store.state?.settings, store.state?.theme ?? 'dark', viewMode);
       bindSettings(host, {
         onImport: () => renderImportDialog(() => void renderTab()),
+        onViewMode: () => setViewMode(viewMode === 'phone' ? 'immersive' : 'phone'),
         onTheme: async () => {
           const current = store.state?.theme ?? 'dark';
           await store.patch({ theme: current === 'dark' ? 'light' : 'dark' });

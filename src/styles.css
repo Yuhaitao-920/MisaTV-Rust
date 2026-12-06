@@ -133,20 +133,35 @@ input { outline: none; }
 }
 .site-count:hover { color: var(--text); }
 
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
+/* 分类胶囊：对齐上游 _Chip —— 圆角 999、选中 primary 20% 透明底 + 800 字重、
+   未选中 surface 45%、内边距 16×9、字号 13。筛选按钮固定在右侧不随滚动。 */
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px;
+  scrollbar-width: none; align-items: center;
+}
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: 0 0 auto;
-  padding: 7px 15px;
-  border-radius: var(--r-chip);
-  background: var(--card);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 45%, transparent);
   color: var(--text-dim);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   transition: background .18s, color .18s;
 }
-.chip.is-active { background: var(--accent-strong); color: var(--text); }
-.chip--filter { margin-left: auto; }
+.chip.is-active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+  font-weight: 800;
+}
+.chip--filter {
+  margin-left: auto; position: sticky; right: 0;
+  display: inline-flex; align-items: center; gap: 5px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.chip--filter svg { width: 15px; height: 15px; }
 .chip--ghost { opacity: .6; }
 .dialog-input {
   width: 100%; background: var(--input); border: 1px solid var(--divider);
@@ -155,11 +170,14 @@ input { outline: none; }
 }
 .dialog code { background: var(--card-2); padding: 1px 5px; border-radius: 5px; font-size: 11px; }
 
-/* ---------- 海报流 ---------- */
+/* ---------- 海报流 ----------
+   对齐上游 home_page.dart 手机竖屏适配：至少 3 列封面，避免一行两张导致封面巨大、
+   首屏只见两三部片。用固定 3 列 + auto-fill 兜底兼顾大屏。 */
 .poster-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 14px 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 14px;
+  padding: 0 2px;
 }
 .poster {
   min-width: 0;
@@ -411,8 +429,112 @@ input { outline: none; }
   z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.35);
 }
 
+/* 中等宽度（平板 / 折叠屏展开）：4 列 */
+@media (min-width: 560px) and (max-width: 899px) {
+  .poster-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* 大屏 / TV：6 列，对齐上游 columns 上限 */
 @media (min-width: 900px) {
   .page { padding: 22px 32px 28px; }
-  .poster-grid { grid-template-columns: repeat(6, 1fr); }
+  .poster-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .hero-quote { font-size: 21px; }
+}
+/* TV 沉浸界面：更大的卡片与间距，焦点高亮 */
+[data-view="immersive"] .poster-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+[data-view="immersive"] .poster:focus-visible,
+[data-view="immersive"] .poster.is-focused {
+  outline: 3px solid var(--accent); outline-offset: 2px; transform: scale(1.04);
+}
+[data-view="immersive"] .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ============================================================
+   TV 沉浸界面（对齐上游 lib/ui/immersive/）
+   大屏海报 hero + 横图货架 + 焦点高亮 + 顶部时钟
+   ============================================================ */
+.im-page { padding-bottom: 24px; }
+.im-topbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 4px 10px;
+}
+.im-topbar__spacer { flex: 1; }
+.im-source {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--card); border: 1px solid var(--divider);
+  border-radius: 999px; padding: 9px 16px;
+  font-size: 14px; font-weight: 700; color: var(--text);
+  font-family: inherit; cursor: pointer;
+}
+.im-source:focus-visible, .im-source:hover { border-color: var(--accent); outline: none; }
+.im-source__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.im-clock { font-family: var(--font-title); font-size: 15px; font-weight: 700; color: var(--text-dim); letter-spacing: 1px; }
+
+/* Hero 大屏轮播 */
+.im-hero { margin: 4px 0 18px; border-radius: var(--r-card); overflow: hidden; }
+.im-hero__track { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.im-hero__track::-webkit-scrollbar { display: none; }
+.im-hero__card {
+  position: relative; flex: 0 0 min(78vw, 420px); aspect-ratio: 16 / 9;
+  border-radius: var(--r-card); overflow: hidden; padding: 0; cursor: pointer;
+  background: var(--card); transition: transform .2s;
+}
+.im-hero__card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.im-hero__card.is-focused, .im-hero__card:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px; transform: scale(1.01);
+}
+.im-hero__shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(0deg, rgba(0,0,0,.82) 0%, rgba(0,0,0,.1) 55%, transparent 100%);
+}
+.im-hero__meta { position: absolute; left: 18px; right: 18px; bottom: 16px; text-align: left; }
+.im-hero__title {
+  font-family: var(--font-title); font-size: 20px; font-weight: 800; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0,0,0,.6);
+}
+.im-hero__sub { font-size: 12px; color: rgba(255,255,255,.78); margin-top: 3px; }
+
+/* 分类胶囊（沉浸） */
+.im-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: none; }
+.im-chips::-webkit-scrollbar { display: none; }
+.im-chip {
+  flex: 0 0 auto; padding: 9px 18px; border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 50%, transparent);
+  color: var(--text-dim); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.im-chip.is-active { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-weight: 800; }
+.im-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 横向货架 */
+.im-shelf { margin: 0 0 22px; }
+.im-shelf__title {
+  font-family: var(--font-title); font-size: 17px; font-weight: 800;
+  margin: 0 2px 12px; padding-left: 10px; border-left: 3px solid var(--accent);
+}
+.im-shelf__track { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+.im-shelf__track::-webkit-scrollbar { display: none; }
+.im-card {
+  flex: 0 0 clamp(120px, 26vw, 180px); min-width: 0; padding: 0; cursor: pointer;
+  border-radius: 14px; transition: transform .18s;
+}
+.im-card.is-focused, .im-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; transform: scale(1.04); }
+.im-card__cover { position: relative; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: var(--card); }
+.im-card__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.im-card__badge {
+  position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 700;
+  background: rgba(0,0,0,.62); color: #fff; padding: 2px 6px; border-radius: 6px;
+}
+.im-card__title { font-size: 12px; font-weight: 600; color: var(--text); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.im-card__sub { font-size: 10px; color: var(--text-faint); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 沉浸骨架屏 */
+.im-skeleton__hero { height: min(44vw, 240px); border-radius: var(--r-card); background: var(--card); animation: im-pulse 1.4s ease-in-out infinite; margin-bottom: 18px; }
+.im-skeleton__row { display: flex; gap: 12px; overflow: hidden; }
+.im-skeleton__card { flex: 0 0 clamp(120px, 26vw, 180px); aspect-ratio: 2/3; border-radius: 14px; background: var(--card); animation: im-pulse 1.4s ease-in-out infinite; }
+@keyframes im-pulse { 0%,100% { opacity: .5; } 50% { opacity: .9; } }
+.im-empty { text-align: center; color: var(--text-faint); padding: 60px 24px; font-size: 13px; line-height: 1.8; }
+
+/* 手机窄屏：hero 略小 */
+@media (max-width: 400px) {
+  .im-hero__card { flex-basis: 88vw; }
+  .im-hero__title { font-size: 17px; }
 }
