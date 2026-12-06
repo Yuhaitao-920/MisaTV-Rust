@@ -286,6 +286,9 @@ internal class SpiderHost(private val activity: Activity) {
                 System.setProperty("tvbox.spiderCacheDir", driveCacheDir)
             }
             System.setProperty("java.io.tmpdir", appContext.cacheDir.absolutePath)
+            // 部分壳家族读系统属性而不是 SharedPreferences；两者都写，避免
+            // 走到 Go 多线程取流并报「Go多线程启动失败」。
+            System.setProperty("pan.thread_proxy_mode", "java")
         } catch (_: Throwable) {}
 
         val prefKeys = mapOf(
@@ -487,20 +490,56 @@ internal class SpiderHost(private val activity: Activity) {
     private class SpiderDexClassLoader(
         dexPath: String, optimizedDir: String, libraryPath: String, private val jars: List<File>,
     ) : DexClassLoader(dexPath, optimizedDir, libraryPath, SpiderDexClassLoader::class.java.classLoader) {
-        override fun getResourceAsStream(name: String): InputStream? {
+        private fun jarEntryUrl(name: String): java.net.URL? {
+            val key = name.removePrefix("/")
             for (jar in jars) {
                 try {
-                    val zip = ZipFile(jar)
-                    val e = zip.getEntry(name) ?: zip.getEntry(name.removePrefix("/"))
-                    if (e != null) {
-                        val data = zip.getInputStream(e).use { it.readBytes() }
-                        zip.close()
-                        return ByteArrayInputStream(data)
+                    ZipFile(jar).use { zip ->
+                        if (zip.getEntry(key) == null) return@use
+                        return java.net.URL("jar:" + jar.toURI().toURL().toExternalForm() + "!/" + key)
                     }
-                    zip.close()
+                } catch (_: Throwable) {}
+            }
+            return null
+        }
+
+        override fun getResourceAsStream(name: String): InputStream? {
+            if (name.isEmpty()) return null
+            val key = name.removePrefix("/")
+            for (jar in jars) {
+                try {
+                    ZipFile(jar).use { zip ->
+                        val entry = zip.getEntry(key) ?: return@use
+                        val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                        return ByteArrayInputStream(bytes)
+                    }
                 } catch (_: Throwable) {}
             }
             return super.getResourceAsStream(name)
+        }
+
+        override fun findResource(name: String?): java.net.URL? {
+            if (name.isNullOrEmpty()) return super.findResource(name)
+            return jarEntryUrl(name) ?: super.findResource(name)
+        }
+
+        override fun getResource(name: String?): java.net.URL? {
+            if (name.isNullOrEmpty()) return super.getResource(name)
+            // 壳的 assets/* 优先取 jar 内的副本，别被宿主 APK 同名资源遮蔽。
+            return jarEntryUrl(name) ?: super.getResource(name)
+        }
+
+        override fun getResources(name: String?): java.util.Enumeration<java.net.URL> {
+            if (name.isNullOrEmpty()) return super.getResources(name)
+            val own = jarEntryUrl(name) ?: return super.getResources(name)
+            val rest = try {
+                super.getResources(name)
+            } catch (_: Throwable) {
+                java.util.Collections.emptyEnumeration<java.net.URL>()
+            }
+            val list = mutableListOf(own)
+            while (rest.hasMoreElements()) list.add(rest.nextElement())
+            return java.util.Collections.enumeration(list)
         }
     }
 }
