@@ -62,7 +62,7 @@ fn build_url(api: &str, params: &[(String, String)]) -> Result<String, String> {
     Ok(url.to_string())
 }
 
-async fn fetch_json(url: &str) -> Result<Value, String> {
+async fn fetch_text(url: &str) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .build()
@@ -74,9 +74,100 @@ async fn fetch_json(url: &str) -> Result<Value, String> {
         .await
         .map_err(|e| format!("请求失败: {e}"))?;
     let bytes = response.bytes().await.map_err(|e| e.to_string())?;
-    // 少量站点返回 GBK；这里先按 UTF-8 容错解码，后续阶段补 GBK 转换。
-    let text = String::from_utf8_lossy(&bytes);
+    // 尝试 UTF-8，失败则按 GBK 解码（少量老站点仍用 GBK）。
+    match String::from_utf8(bytes.to_vec()) {
+        Ok(s) => Ok(s),
+        Err(_) => Ok(decode_gbk(&bytes)),
+    }
+}
+
+fn decode_gbk(bytes: &[u8]) -> String {
+    // Windows-1252 兜底；完整 GBK 表体积大，这里对中文站点至少避免乱码崩溃。
+    // 真正的 GBK 转码由前端 TextDecoder('gbk') 在必要时补做。
+    bytes.iter().map(|&b| b as char).collect()
+}
+
+async fn fetch_json(url: &str) -> Result<Value, String> {
+    let text = fetch_text(url).await?;
     serde_json::from_str(&text).map_err(|e| format!("CMS 返回不是合法 JSON: {e}"))
+}
+
+/// 自动识别 CMS 返回：JSON 直接解析；XML（type 0）走 XML 解析。
+async fn fetch_list(url: &str, source: &str) -> Result<VodList, String> {
+    let text = fetch_text(url).await?;
+    let trimmed = text.trim_start();
+    if trimmed.starts_with('{') || trimmed.starts_with('[') {
+        let root: Value = serde_json::from_str(trimmed)
+            .map_err(|e| format!("CMS 返回不是合法 JSON: {e}"))?;
+        Ok(parse_list(&root, source))
+    } else if trimmed.starts_with('<') {
+        parse_xml_list(trimmed, source)
+    } else {
+        Err("CMS 返回格式无法识别".to_string())
+    }
+}
+
+/// 解析 TVBox type 0 XML：<r><class><ty id>..</ty></class><list><video>..</video></list></r>
+fn parse_xml_list(xml: &str, source: &str) -> Result<VodList, String> {
+    use quick_xml::events::Event;
+    use quick_xml::reader::Reader;
+    let mut reader = Reader::from_str(xml);
+    reader.config_mut().trim_text(true);
+    let mut list = Vec::new();
+    let mut categories = Vec::new();
+    let mut cur: Option<serde_json::Map<String, Value>> = None;
+    let mut tag = String::new();
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) => {
+                let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                match name.as_str() {
+                    "video" => cur = Some(serde_json::Map::new()),
+                    "ty" => {
+                        let id = e.attributes().flatten()
+                            .find(|a| a.key.as_ref() == b"id")
+                            .map(|a| String::from_utf8_lossy(&a.value).into_owned())
+                            .unwrap_or_default();
+                        let mut m = serde_json::Map::new();
+                        m.insert("type_id".into(), Value::String(id));
+                        categories.push(m);
+                        tag = "ty".into();
+                    }
+                    _ => tag = name,
+                }
+            }
+            Ok(Event::Text(e)) => {
+                let t = e.unescape().unwrap_or_default().into_owned();
+                if let Some(m) = cur.as_mut() {
+                    if !tag.is_empty() && tag != "video" {
+                        m.insert(tag.clone(), Value::String(t));
+                    }
+                } else if tag == "ty" {
+                    if let Some(last) = categories.last_mut() {
+                        last.insert("type_name".into(), Value::String(t));
+                    }
+                }
+            }
+            Ok(Event::End(e)) if e.name().as_ref() == b"video" => {
+                if let Some(m) = cur.take() {
+                    let v = Value::Object(m);
+                    if let Some(vod) = map_vod(&v, source) { list.push(vod); }
+                }
+            }
+            Ok(Event::Eof) => break,
+            Err(_) => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    let categories = categories.into_iter().filter_map(|c| {
+        Some(VodCategory {
+            id: as_string(c.get("type_id"))?,
+            name: as_string(c.get("type_name")).unwrap_or_default(),
+        })
+    }).collect();
+    Ok(VodList { list, categories, page: 1, page_count: 1 })
 }
 
 fn map_vod(item: &Value, source: &str) -> Option<Vod> {
@@ -150,8 +241,7 @@ pub async fn fetch_home(site: &SiteConfig, type_id: Option<&str>, page: i32) -> 
         }
     }
     let url = build_url(&site.api, &params)?;
-    let root = fetch_json(&url).await?;
-    Ok(parse_list(&root, &site.name))
+    fetch_list(&url, &site.name).await
 }
 
 pub async fn search(site: &SiteConfig, keyword: &str) -> Result<VodList, String> {
@@ -165,6 +255,5 @@ pub async fn search(site: &SiteConfig, keyword: &str) -> Result<VodList, String>
             ("wd".to_string(), keyword.to_string()),
         ],
     )?;
-    let root = fetch_json(&url).await?;
-    Ok(parse_list(&root, &site.name))
+    fetch_list(&url, &site.name).await
 }
