@@ -60,7 +60,9 @@
 
 ### 阶段 2：站点与浏览 ✅
 
-- [x] 订阅导入（URL / 粘贴 TVBox JSON）
+- [x] 订阅导入（URL / 粘贴 TVBox JSON；兼容 `urls` 精简订阅与 `sites` 完整配置，
+      一并导入 `lives` 直播源与 `spider` 加固壳地址，站点类型/ext/indexs 保留）
+- [x] `csp_*Guard` 蜘蛛站点识别（导入成功但播放需使用者自备加固壳 JAR + JRE）
 - [x] CMS type 1/4 JSON 与 type 0 XML 列表/搜索
 - [x] 首页分类、分页
 - [x] 详情页从站点数据渲染、选集解析
