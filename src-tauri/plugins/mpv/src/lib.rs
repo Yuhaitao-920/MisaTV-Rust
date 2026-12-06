@@ -42,6 +42,13 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::set_rate,
             commands::set_volume,
             commands::destroy,
+            commands::get_state,
+            commands::get_property,
+            commands::set_property,
+            commands::tracks,
+            commands::select_track,
+            commands::add_subtitle,
+            commands::screenshot,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

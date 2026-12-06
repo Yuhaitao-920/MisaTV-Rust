@@ -1,6 +1,10 @@
 use tauri::{AppHandle, command, Runtime};
 
-use crate::{EmptyRequest, LoadFileRequest, MpvExt, Result, SeekRequest, SetRateRequest, SetVolumeRequest};
+use crate::{
+    EmptyRequest, GetPropertyRequest, LoadFileRequest, PlaybackState, Result, SeekRequest,
+    SetPropertyRequest, SetRateRequest, SetVolumeRequest, ScreenshotResult, SubtitleRequest,
+    TracksResult, PropertyResult, MpvExt,
+};
 
 #[command]
 pub(crate) fn create<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<()> {
@@ -40,4 +44,52 @@ pub(crate) fn set_volume<R: Runtime>(app: AppHandle<R>, payload: SetVolumeReques
 #[command]
 pub(crate) fn destroy<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<()> {
     app.mpv().destroy(payload)
+}
+
+#[command]
+pub(crate) fn get_state<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<PlaybackState> {
+    app.mpv().get_state(payload)
+}
+
+#[command]
+pub(crate) fn get_property<R: Runtime>(
+    app: AppHandle<R>,
+    payload: GetPropertyRequest,
+) -> Result<PropertyResult> {
+    app.mpv().get_property(payload)
+}
+
+#[command]
+pub(crate) fn set_property<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetPropertyRequest,
+) -> Result<()> {
+    app.mpv().set_property(payload)
+}
+
+#[command]
+pub(crate) fn tracks<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<TracksResult> {
+    app.mpv().tracks(payload)
+}
+
+#[command]
+pub(crate) fn select_track<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetPropertyRequest,
+) -> Result<()> {
+    // payload.key = "aid" | "sid" | "vid"，payload.value = track id
+    app.mpv().set_property(payload)
+}
+
+#[command]
+pub(crate) fn add_subtitle<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SubtitleRequest,
+) -> Result<()> {
+    app.mpv().add_subtitle(payload)
+}
+
+#[command]
+pub(crate) fn screenshot<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<ScreenshotResult> {
+    app.mpv().screenshot(payload)
 }

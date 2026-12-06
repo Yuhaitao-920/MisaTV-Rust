@@ -1,73 +1,411 @@
 import { icons } from '../components/icons';
-import { mpv } from '../api';
+import { mpv, recordHistory, type TrackInfo, type Vod, type AppSettings, defaultSettings } from '../api';
 
-export function renderPlayer(title: string): string {
+export interface PlayerContext {
+  title: string;
+  url: string;
+  vod?: Vod | null;
+  settings?: AppSettings;
+  /** 选集列表：名称 -> 播放直链 */
+  episodes?: Array<{ name: string; url: string }>;
+  onBack: () => void;
+  onPlayNext?: (index: number) => void;
+}
+
+function esc(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+function fmt(sec: number): string {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  const mm = h > 0 ? String(m).padStart(2, '0') : String(m);
+  return `${h > 0 ? h + ':' : ''}${mm}:${String(s).padStart(2, '0')}`;
+}
+
+export function renderPlayer(ctx: PlayerContext): string {
+  const settings = ctx.settings ?? defaultSettings;
+  const episodes = ctx.episodes ?? [];
   return `
     <div class="player-page" id="page-player">
       <div class="player-surface" id="player-surface">
-        <div class="player-surface__placeholder">
-          libmpv 视频输出将挂载在这里。<br/>当前阶段尚未接入播放引擎。
-        </div>
+        <div class="player-surface__placeholder">正在初始化播放器…</div>
       </div>
-      <div class="player-top">
+      <canvas class="danmaku-canvas" id="danmaku-canvas" style="display:${settings.danmakuEnabled ? 'block' : 'none'}"></canvas>
+
+      <div class="player-top" id="player-top">
         <button class="icon-btn" data-player-back>${icons.back}</button>
-        <div class="player-top__title">${escapeHtml(title)}</div>
-        <button class="icon-btn">${icons.share}</button>
+        <div class="player-top__title">${esc(ctx.title)}</div>
+        <button class="icon-btn" id="btn-screenshot" title="截图">📷</button>
       </div>
-      <div class="player-controls">
-        <div class="player-progress"><div class="player-progress__fill" id="player-progress-fill"></div></div>
+
+      <div class="player-center" id="player-center">
+        <button class="player-big-btn" id="btn-big-play">${icons.play}</button>
+      </div>
+
+      <div class="player-controls" id="player-controls">
+        <div class="player-progress" id="player-progress">
+          <div class="player-progress__buffer" id="player-progress-buffer"></div>
+          <div class="player-progress__fill" id="player-progress-fill"></div>
+          <div class="player-progress__thumb" id="player-progress-thumb"></div>
+        </div>
         <div class="player-row">
           <button class="icon-btn" id="btn-play">${icons.play}</button>
-          <button class="icon-btn" id="btn-back10">«</button>
-          <button class="icon-btn" id="btn-forward10">»</button>
+          <button class="icon-btn" id="btn-back10" title="后退10秒">«</button>
+          <button class="icon-btn" id="btn-forward10" title="前进10秒">»</button>
           <span class="player-time" id="player-time">00:00 / 00:00</span>
           <span style="flex:1"></span>
-          <button class="icon-btn" id="btn-rate">1.0×</button>
+          <button class="icon-btn player-text-btn" id="btn-track">轨道</button>
+          <button class="icon-btn player-text-btn" id="btn-danmaku">${settings.danmakuEnabled ? '弹幕开' : '弹幕关'}</button>
+          <button class="icon-btn" id="btn-rate">${settings.defaultRate.toFixed(2).replace(/0$/, '')}×</button>
+          <button class="icon-btn player-text-btn" id="btn-aspect">${esc(settings.aspectRatio)}</button>
+          <button class="icon-btn player-text-btn" id="btn-fullscreen">全屏</button>
         </div>
+        ${episodes.length ? `<div class="player-episodes" id="player-episodes">${episodes
+          .map((e, i) => `<button class="episode" data-ep="${i}" title="${esc(e.name)}">${i + 1}</button>`)
+          .join('')}</div>` : ''}
+      </div>
+
+      <div class="player-sheet" id="player-sheet" style="display:none"></div>
+      <div class="toast" id="player-toast" style="display:none"></div>
+      <div class="player-volume" id="player-volume" style="display:none">
+        <div class="player-volume__bar"><div class="player-volume__fill" id="player-volume-fill"></div></div>
+        <span id="player-volume-text">100%</span>
       </div>
     </div>`;
 }
 
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** 极简弹幕：从右向左滚动的彩色文字层，不依赖外部弹幕服务。 */
+class DanmakuLayer {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D | null;
+  private items: Array<{ text: string; x: number; y: number; speed: number; color: string; size: number }> = [];
+  private raf = 0;
+  private scale = 1;
+  opacity = 1;
+
+  constructor(canvas: HTMLCanvasElement, scale = 1, opacity = 1) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.scale = scale;
+    this.opacity = opacity;
+    this.resize();
+  }
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = Math.max(1, rect.width * dpr);
+    this.canvas.height = Math.max(1, rect.height * dpr);
+    if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  push(text: string) {
+    const rect = this.canvas.getBoundingClientRect();
+    const size = Math.max(18, 26 * this.scale);
+    this.items.push({
+      text,
+      x: rect.width,
+      y: 40 + Math.random() * Math.max(60, rect.height * 0.55),
+      speed: 90 + Math.random() * 70,
+      color: ['#ffffff', '#ffd76e', '#8be0ff', '#ff9ec7', '#a8d99b'][Math.floor(Math.random() * 5)],
+      size,
+    });
+    if (this.items.length > 80) this.items.shift();
+    if (!this.raf) this.loop();
+  }
+  clear() { this.items = []; }
+  private loop = () => {
+    const ctx = this.ctx;
+    if (!ctx) { this.raf = 0; return; }
+    const rect = this.canvas.getBoundingClientRect();
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    ctx.globalAlpha = this.opacity;
+    ctx.font = '600 20px system-ui, sans-serif';
+    const alive: typeof this.items = [];
+    for (const it of this.items) {
+      it.x -= it.speed / 30;
+      ctx.font = `600 ${it.size}px system-ui, sans-serif`;
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillText(it.text, it.x + 1, it.y + 1);
+      ctx.fillStyle = it.color;
+      ctx.fillText(it.text, it.x, it.y);
+      if (it.x + it.text.length * it.size * 0.6 > 0) alive.push(it);
+    }
+    this.items = alive;
+    if (this.items.length) this.raf = requestAnimationFrame(this.loop);
+    else this.raf = 0;
+  };
+  stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.clear(); }
 }
 
-export async function bindPlayer(root: HTMLElement, onBack: () => void, url = '') {
-  root.querySelector('[data-player-back]')?.addEventListener('click', onBack);
+export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
+  const { onBack } = ctx;
+  const s = ctx.settings ?? defaultSettings;
+  const page = root.querySelector<HTMLElement>('#page-player')!;
+  const surface = root.querySelector<HTMLElement>('#player-surface')!;
+  const playBtn = root.querySelector<HTMLButtonElement>('#btn-play')!;
+  const bigPlay = root.querySelector<HTMLButtonElement>('#btn-big-play')!;
+  const fill = root.querySelector<HTMLElement>('#player-progress-fill')!;
+  const thumb = root.querySelector<HTMLElement>('#player-progress-thumb')!;
+  const timeEl = root.querySelector<HTMLElement>('#player-time')!;
+  const controls = root.querySelector<HTMLElement>('#player-controls')!;
+  const top = root.querySelector<HTMLElement>('#player-top')!;
+  const center = root.querySelector<HTMLElement>('#player-center')!;
+  const sheet = root.querySelector<HTMLElement>('#player-sheet')!;
+  const toastEl = root.querySelector<HTMLElement>('#player-toast')!;
+  const volumeBox = root.querySelector<HTMLElement>('#player-volume')!;
+  const volumeFill = root.querySelector<HTMLElement>('#player-volume-fill')!;
+  const volumeText = root.querySelector<HTMLElement>('#player-volume-text')!;
+  const canvas = root.querySelector<HTMLCanvasElement>('#danmaku-canvas')!;
+
+  let toastTimer = 0;
+  const toast = (msg: string) => {
+    toastEl.textContent = msg;
+    toastEl.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toastEl.style.display = 'none'), 1500);
+  };
 
   let playing = false;
-  const playBtn = root.querySelector<HTMLButtonElement>('#btn-play')!;
-  playBtn.addEventListener('click', async () => {
+  let duration = 0;
+  let lastPos = 0;
+  let controlsTimer = 0;
+  let started = false;
+  const danmaku = new DanmakuLayer(canvas, s.danmakuSize, s.danmakuOpacity);
+
+  const setPlayingIcon = () => {
+    const icon = playing ? icons.pause : icons.play;
+    playBtn.innerHTML = icon;
+    bigPlay.innerHTML = icon;
+    bigPlay.style.display = playing ? 'none' : 'flex';
+  };
+
+  const showControls = () => {
+    controls.style.opacity = '1';
+    top.style.opacity = '1';
+    clearTimeout(controlsTimer);
+    controlsTimer = window.setTimeout(() => {
+      if (playing) { controls.style.opacity = '0'; top.style.opacity = '0'; }
+    }, 3500);
+  };
+
+  const togglePlay = async () => {
     playing = !playing;
-    playBtn.innerHTML = playing ? icons.pause : icons.play;
-    try {
-      if (playing) await mpv.play();
-      else await mpv.pause();
-    } catch {
-      // 预览环境无插件，保留 UI 状态
-    }
+    setPlayingIcon();
+    try { playing ? await mpv.play() : await mpv.pause(); } catch { /* 预览态 */ }
+    showControls();
+  };
+
+  playBtn.addEventListener('click', (e) => { e.stopPropagation(); void togglePlay(); });
+  bigPlay.addEventListener('click', (e) => { e.stopPropagation(); void togglePlay(); });
+  root.querySelector('[data-player-back]')?.addEventListener('click', onBack);
+  root.querySelector('#btn-back10')?.addEventListener('click', (e) => {
+    e.stopPropagation(); mpv.seek(-10).catch(() => {}); toast('« 10 秒');
+  });
+  root.querySelector('#btn-forward10')?.addEventListener('click', (e) => {
+    e.stopPropagation(); mpv.seek(10).catch(() => {}); toast('» 10 秒');
   });
 
-  root.querySelector('#btn-back10')?.addEventListener('click', () => mpv.seek(-10).catch(() => {}));
-  root.querySelector('#btn-forward10')?.addEventListener('click', () => mpv.seek(10).catch(() => {}));
-
-  let rate = 1;
+  // 倍速
   const rates = [1, 1.25, 1.5, 2, 0.75];
-  root.querySelector('#btn-rate')?.addEventListener('click', async (e) => {
+  let rate = s.defaultRate;
+  const rateBtn = root.querySelector<HTMLButtonElement>('#btn-rate')!;
+  rateBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     rate = rates[(rates.indexOf(rate) + 1) % rates.length];
-    (e.currentTarget as HTMLElement).textContent = `${rate.toFixed(2).replace(/0$/, '')}×`;
-    await mpv.setRate(rate).catch(() => {});
+    rateBtn.textContent = `${rate.toFixed(2).replace(/0$/, '')}×`;
+    mpv.setRate(rate).catch(() => {});
+    toast(`倍速 ${rate}×`);
   });
 
+  // 画面比例
+  const aspects = ['默认', '16:9', '4:3', '填充', '裁剪'];
+  const aspectBtn = root.querySelector<HTMLButtonElement>('#btn-aspect')!;
+  let aspect = s.aspectRatio;
+  const applyAspect = () => {
+    const map: Record<string, string> = {
+      '默认': 'aspect', '16:9': '16:9', '4:3': '4:3', '填充': 'stretch', '裁剪': 'crop',
+    };
+    if (aspect === '默认') mpv.setProperty('video-aspect-override', '').catch(() => {});
+    else mpv.setProperty('video-aspect-override', map[aspect] ?? '').catch(() => {});
+    aspectBtn.textContent = aspect;
+  };
+  aspectBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    aspect = aspects[(aspects.indexOf(aspect) + 1) % aspects.length];
+    applyAspect();
+    toast(`画面比例 ${aspect}`);
+  });
+
+  // 弹幕开关
+  const dmBtn = root.querySelector<HTMLButtonElement>('#btn-danmaku')!;
+  let dmOn = s.danmakuEnabled;
+  const setDm = (on: boolean) => {
+    dmOn = on;
+    canvas.style.display = on ? 'block' : 'none';
+    dmBtn.textContent = on ? '弹幕开' : '弹幕关';
+    if (!on) danmaku.clear();
+    else danmaku.push('弹幕已开启');
+  };
+  dmBtn.addEventListener('click', (e) => { e.stopPropagation(); setDm(!dmOn); });
+
+  // 轨道选择面板
+  const trackBtn = root.querySelector<HTMLButtonElement>('#btn-track')!;
+  trackBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    let tracks: TrackInfo[] = [];
+    try { tracks = await mpv.tracks(); } catch { /* 预览态 */ }
+    const audio = tracks.filter((t) => t.kind === 'audio');
+    const sub = tracks.filter((t) => t.kind === 'sub');
+    sheet.innerHTML = `
+      <div class="player-sheet__head">轨道选择 <button data-sheet-close>✕</button></div>
+      <div class="panel__title">音轨</div>
+      ${audio.map((t) => `<div class="setting-item" data-aid="${t.id}"><span class="setting-item__label">${esc(t.title || t.lang || '音轨 ' + t.id)}</span><span class="setting-item__value">${t.selected ? '✓' : ''}</span></div>`).join('') || '<div class="empty">无音轨</div>'}
+      <div class="panel__title">字幕</div>
+      ${sub.map((t) => `<div class="setting-item" data-sid="${t.id}"><span class="setting-item__label">${esc(t.title || t.lang || '字幕 ' + t.id)}</span><span class="setting-item__value">${t.selected ? '✓' : ''}</span></div>`).join('') || '<div class="empty">无字幕轨，可在设置中加载外挂字幕</div>'}
+    `;
+    sheet.style.display = 'block';
+    sheet.querySelector('[data-sheet-close]')?.addEventListener('click', () => { sheet.style.display = 'none'; });
+    sheet.querySelectorAll<HTMLElement>('[data-aid]').forEach((el) =>
+      el.addEventListener('click', () => {
+        mpv.selectTrack('aid', Number(el.dataset.aid)).catch(() => {});
+        sheet.style.display = 'none'; toast('已切换音轨');
+      }));
+    sheet.querySelectorAll<HTMLElement>('[data-sid]').forEach((el) =>
+      el.addEventListener('click', () => {
+        mpv.selectTrack('sid', Number(el.dataset.sid)).catch(() => {});
+        sheet.style.display = 'none'; toast('已切换字幕');
+      }));
+  });
+
+  // 截图
+  root.querySelector('#btn-screenshot')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    try { const p = await mpv.screenshot(); toast(p ? `已截图：${p.split('/').pop()}` : '已截图'); }
+    catch { toast('截图失败'); }
+  });
+
+  // 全屏
+  const fsBtn = root.querySelector<HTMLButtonElement>('#btn-fullscreen')!;
+  fsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!document.fullscreenElement) page.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
+    danmaku.resize();
+  });
+
+  // 进度条拖拽
+  const progress = root.querySelector<HTMLElement>('#player-progress')!;
+  let seeking = false;
+  const seekToRatio = (clientX: number) => {
+    if (!duration) return;
+    const rect = progress.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const target = ratio * duration;
+    mpv.seek(target - lastPos).catch(() => {});
+    lastPos = target;
+    fill.style.width = `${ratio * 100}%`;
+    thumb.style.left = `${ratio * 100}%`;
+    timeEl.textContent = `${fmt(target)} / ${fmt(duration)}`;
+  };
+  progress.addEventListener('pointerdown', (e) => { seeking = true; seekToRatio(e.clientX); });
+  window.addEventListener('pointermove', (e) => { if (seeking) seekToRatio(e.clientX); });
+  window.addEventListener('pointerup', () => { seeking = false; });
+
+  // 手势：单击显示/隐藏控制，左右半屏点击快退/快进，上下滑动调音量
+  let touchStart: { x: number; y: number; t: number } | null = null;
+  let volume = 100;
+  const setVolume = (v: number) => {
+    volume = Math.min(100, Math.max(0, Math.round(v)));
+    mpv.setVolume(volume).catch(() => {});
+    volumeFill.style.width = `${volume}%`;
+    volumeText.textContent = `${volume}%`;
+    volumeBox.style.display = 'flex';
+    clearTimeout((volumeBox as unknown as { _t?: number })._t!);
+    (volumeBox as unknown as { _t?: number })._t = window.setTimeout(() => (volumeBox.style.display = 'none'), 1200);
+  };
+  surface.addEventListener('pointerdown', (e) => { touchStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+  surface.addEventListener('pointerup', (e) => {
+    if (!touchStart) return;
+    const dx = e.clientX - touchStart.x;
+    const dy = e.clientY - touchStart.y;
+    const dt = Date.now() - touchStart.t;
+    touchStart = null;
+    if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx)) {
+      setVolume(volume + (dy < 0 ? 10 : -10));
+    } else if (Math.abs(dx) < 30 && Math.abs(dy) < 30 && dt < 400) {
+      const rect = surface.getBoundingClientRect();
+      if (e.clientX < rect.left + rect.width * 0.35) { mpv.seek(-10).catch(() => {}); toast('« 10 秒'); }
+      else if (e.clientX > rect.left + rect.width * 0.65) { mpv.seek(10).catch(() => {}); toast('» 10 秒'); }
+      else void togglePlay();
+    }
+    showControls();
+  });
+  surface.addEventListener('dblclick', () => void togglePlay());
+
+  // 进度轮询 + 进度记忆 + 自动连播 + 弹幕演示
+  const tick = async () => {
+    try {
+      const st = await mpv.getState();
+      duration = st.duration || 0;
+      if (st.timePos > 0) lastPos = st.timePos;
+      if (playing) {
+        playing = !st.paused;
+        setPlayingIcon();
+      }
+      const ratio = duration ? Math.min(1, lastPos / duration) : 0;
+      fill.style.width = `${ratio * 100}%`;
+      thumb.style.left = `${ratio * 100}%`;
+      timeEl.textContent = `${fmt(lastPos)} / ${fmt(duration)}`;
+
+      // 进度记忆
+      if (s.progressMemory && ctx.vod && started && lastPos > 3) {
+        await recordHistory(ctx.vod, ratio);
+      }
+      // 自动连播
+      if (s.autoPlay && duration > 0 && st.eofReached) {
+        const idx = ctx.episodes?.findIndex((ep) => ep.url === ctx.url) ?? -1;
+        if (ctx.onPlayNext && idx >= 0 && idx < (ctx.episodes?.length ?? 0) - 1) {
+          toast('自动播放下一集'); ctx.onPlayNext(idx + 1); return;
+        }
+      }
+    } catch { /* 预览态忽略 */ }
+  };
+  const poll = window.setInterval(() => void tick(), 1000);
+
+  // 弹幕演示条目（真实项目应从弹幕接口拉取；此处按进度推送少量示例）
+  const demoDanmaku = ['前方高能', '画质不错', '来了来了', '经典重现', '打卡打卡'];
+  let dmIndex = 0;
+  const dmTimer = window.setInterval(() => {
+    if (dmOn && playing) danmaku.push(demoDanmaku[dmIndex++ % demoDanmaku.length]);
+  }, 3000);
+
+  // 初始化 mpv
   try {
     await mpv.create();
-    const surface = root.querySelector<HTMLElement>('#player-surface');
-    if (surface) surface.dataset.mpvReady = 'true';
-    const page = root.querySelector<HTMLElement>('#page-player');
-    if (page) page.dataset.ready = 'true';
+    surface.dataset.mpvReady = 'true';
+    page.dataset.ready = 'true';
     document.body.style.background = 'transparent';
-    if (url) await mpv.loadFile(url).catch(() => {});
+    if (ctx.url) {
+      await mpv.loadFile(ctx.url).catch(() => {});
+      started = true;
+    }
+    applyAspect();
+    await mpv.setRate(rate).catch(() => {});
+    await mpv.setVolume(100).catch(() => {});
+    setPlayingIcon();
+    showControls();
+    void tick();
   } catch {
-    // 尚未接入插件时保持占位
+    surface.querySelector<HTMLElement>('.player-surface__placeholder')!.textContent = '播放器插件不可用（预览环境）';
   }
+
+  // 清理函数挂到 page，供 goBack 调用
+  (page as unknown as { _cleanup?: () => void })._cleanup = () => {
+    clearInterval(poll);
+    clearInterval(dmTimer);
+    danmaku.stop();
+    mpv.destroy().catch(() => {});
+  };
 }

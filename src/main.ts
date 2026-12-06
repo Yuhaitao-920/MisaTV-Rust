@@ -22,7 +22,7 @@ import { bindLive, renderLive } from './pages/live';
 import { bindLibrary, renderLibrary, type LibraryTab } from './pages/library';
 import { bindFeatures, renderFeatures } from './pages/features';
 import { bindSettings, renderSettings } from './pages/settings';
-import { bindDetail, renderDetail } from './pages/detail';
+import { bindDetail, parseEpisodes, renderDetail } from './pages/detail';
 import { bindPlayer, renderPlayer } from './pages/player';
 
 const eulaTerms = [
@@ -39,6 +39,7 @@ let overlay: 'none' | 'detail' | 'player' = 'none';
 let currentTitle = '';
 let currentVod: Vod | null = null;
 let currentPlayUrl = '';
+let currentEpisodes: Array<{ name: string; url: string }> = [];
 let libraryTab: LibraryTab = 'history';
 
 function shell(): string {
@@ -188,9 +189,25 @@ async function renderTab() {
   const navSlot = app.querySelector<HTMLElement>('#nav-slot')!;
 
   if (overlay === 'player') {
-    host.innerHTML = renderPlayer(currentTitle);
+    host.innerHTML = renderPlayer({
+      title: currentTitle,
+      url: currentPlayUrl,
+      vod: currentVod,
+      settings: store.state?.settings,
+      episodes: currentEpisodes,
+      onBack: () => goBack(),
+      onPlayNext: (idx) => playEpisode(idx),
+    });
     navSlot.innerHTML = '';
-    await bindPlayer(host, () => goBack(), currentPlayUrl);
+    await bindPlayer(host, {
+      title: currentTitle,
+      url: currentPlayUrl,
+      vod: currentVod,
+      settings: store.state?.settings,
+      episodes: currentEpisodes,
+      onBack: () => goBack(),
+      onPlayNext: (idx) => playEpisode(idx),
+    });
     return;
   }
 
@@ -362,6 +379,7 @@ async function renderTab() {
 function openDetail(id: string, title: string, vod: Vod | null = null) {
   currentTitle = title;
   currentVod = vod ?? { id, name: title };
+  currentEpisodes = parseEpisodes(currentVod);
   void recordHistory(currentVod, 0).then(() => store.init());
   overlay = 'detail';
   void renderTab();
@@ -370,11 +388,25 @@ function openDetail(id: string, title: string, vod: Vod | null = null) {
 function openPlayer(title: string, url = '') {
   currentTitle = title;
   currentPlayUrl = url;
+  if (!currentEpisodes.length) currentEpisodes = [];
   overlay = 'player';
   void renderTab();
 }
 
+function playEpisode(index: number) {
+  const ep = currentEpisodes[index];
+  if (!ep) return;
+  currentPlayUrl = ep.url;
+  currentTitle = ep.name || currentTitle;
+  void renderTab();
+}
+
 function goBack() {
+  const host = app.querySelector<HTMLElement>('#page-host');
+  const playerPage = host?.querySelector<HTMLElement>('#page-player') as
+    | (HTMLElement & { _cleanup?: () => void })
+    | null;
+  playerPage?._cleanup?.();
   overlay = 'none';
   document.body.style.background = '';
   void renderTab();

@@ -1,7 +1,9 @@
 use tauri::{plugin::PluginApi, AppHandle, Runtime};
 
 use crate::{
-    EmptyRequest, Error, LoadFileRequest, Result, SeekRequest, SetRateRequest, SetVolumeRequest,
+    EmptyRequest, Error, GetPropertyRequest, LoadFileRequest, PlaybackState, PropertyResult,
+    Result, ScreenshotResult, SeekRequest, SetPropertyRequest, SetRateRequest, SetVolumeRequest,
+    SubtitleRequest, TracksResult,
 };
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
@@ -23,4 +25,10 @@ impl<R: Runtime> Mpv<R> {
     pub fn set_rate(&self, _: SetRateRequest) -> Result<()> { Err(Error::Unsupported) }
     pub fn set_volume(&self, _: SetVolumeRequest) -> Result<()> { Err(Error::Unsupported) }
     pub fn destroy(&self, _: EmptyRequest) -> Result<()> { Err(Error::Unsupported) }
+    pub fn get_state(&self, _: EmptyRequest) -> Result<PlaybackState> { Err(Error::Unsupported) }
+    pub fn get_property(&self, _: GetPropertyRequest) -> Result<PropertyResult> { Err(Error::Unsupported) }
+    pub fn set_property(&self, _: SetPropertyRequest) -> Result<()> { Err(Error::Unsupported) }
+    pub fn tracks(&self, _: EmptyRequest) -> Result<TracksResult> { Err(Error::Unsupported) }
+    pub fn add_subtitle(&self, _: SubtitleRequest) -> Result<()> { Err(Error::Unsupported) }
+    pub fn screenshot(&self, _: EmptyRequest) -> Result<ScreenshotResult> { Err(Error::Unsupported) }
 }

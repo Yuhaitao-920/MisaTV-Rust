@@ -5,7 +5,7 @@ export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-function parseEpisodes(vod: Vod | null): Array<{ name: string; url: string }> {
+export function parseEpisodes(vod: Vod | null): Array<{ name: string; url: string }> {
   if (!vod?.playUrl) return [];
   return vod.playUrl
     .split('#')

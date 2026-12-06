@@ -5,7 +5,9 @@ use tauri::{
 };
 
 use crate::{
-    EmptyRequest, LoadFileRequest, Result, SeekRequest, SetRateRequest, SetVolumeRequest,
+    EmptyRequest, GetPropertyRequest, LoadFileRequest, PlaybackState, PropertyResult, Result,
+    ScreenshotResult, SeekRequest, SetPropertyRequest, SetRateRequest, SetVolumeRequest,
+    SubtitleRequest, TracksResult,
 };
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
@@ -57,5 +59,29 @@ impl<R: Runtime> Mpv<R> {
 
     pub fn destroy(&self, payload: EmptyRequest) -> Result<()> {
         self.0.run_mobile_plugin("destroy", payload).map_err(Into::into)
+    }
+
+    pub fn get_state(&self, payload: EmptyRequest) -> Result<PlaybackState> {
+        self.0.run_mobile_plugin("getState", payload).map_err(Into::into)
+    }
+
+    pub fn get_property(&self, payload: GetPropertyRequest) -> Result<PropertyResult> {
+        self.0.run_mobile_plugin("getProperty", payload).map_err(Into::into)
+    }
+
+    pub fn set_property(&self, payload: SetPropertyRequest) -> Result<()> {
+        self.0.run_mobile_plugin("setProperty", payload).map_err(Into::into)
+    }
+
+    pub fn tracks(&self, payload: EmptyRequest) -> Result<TracksResult> {
+        self.0.run_mobile_plugin("tracks", payload).map_err(Into::into)
+    }
+
+    pub fn add_subtitle(&self, payload: SubtitleRequest) -> Result<()> {
+        self.0.run_mobile_plugin("addSubtitle", payload).map_err(Into::into)
+    }
+
+    pub fn screenshot(&self, payload: EmptyRequest) -> Result<ScreenshotResult> {
+        self.0.run_mobile_plugin("screenshot", payload).map_err(Into::into)
     }
 }

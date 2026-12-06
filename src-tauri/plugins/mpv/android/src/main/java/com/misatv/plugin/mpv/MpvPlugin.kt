@@ -40,6 +40,19 @@ class VolumeArgs {
     var volume: Double = 100.0
 }
 
+@InvokeArg
+class PropertyArgs {
+    lateinit var key: String
+    var value: String? = null
+}
+
+@InvokeArg
+class SubtitleArgs {
+    lateinit var url: String
+    var title: String? = null
+    var lang: String? = null
+}
+
 @TauriPlugin
 class MpvPlugin(private val activity: Activity) : Plugin(activity) {
 
@@ -169,6 +182,100 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** 一次性读取播放状态：时间、时长、暂停、EOF、当前路径。 */
+    @Command
+    fun getState(invoke: Invoke) {
+        try {
+            val obj = JSObject()
+            obj.put("timePos", jniGetDouble("time-pos", 0.0))
+            obj.put("duration", jniGetDouble("duration", 0.0))
+            obj.put("paused", jniGetBool("pause", false))
+            obj.put("eofReached", jniGetBool("eof-reached", false))
+            obj.put("path", jniGetString("path", ""))
+            invoke.resolve(obj)
+        } catch (e: Throwable) {
+            invoke.reject(e.message)
+        }
+    }
+
+    @Command
+    fun getProperty(invoke: Invoke) {
+        val args = invoke.parseArgs(PropertyArgs::class.java)
+        try {
+            val obj = JSObject()
+            obj.put("value", jniGetString(args.key, ""))
+            invoke.resolve(obj)
+        } catch (e: Throwable) {
+            invoke.reject(e.message)
+        }
+    }
+
+    @Command
+    fun setProperty(invoke: Invoke) {
+        val args = invoke.parseArgs(PropertyArgs::class.java)
+        try {
+            jniSetString(args.key, args.value ?: "")
+            invoke.resolve()
+        } catch (e: Throwable) {
+            invoke.reject(e.message)
+        }
+    }
+
+    /** 返回 track-list 解析出的音轨/字幕/视频轨列表。 */
+    @Command
+    fun tracks(invoke: Invoke) {
+        try {
+            val arr = org.json.JSONArray()
+            val count = jniGetInt("track-list/count", 0)
+            for (i in 0 until count) {
+                fun s(prop: String) = jniGetString("track-list/$i/$prop", "")
+                fun b(prop: String) = jniGetBool("track-list/$i/$prop", false)
+                val obj = org.json.JSONObject()
+                obj.put("id", jniGetInt("track-list/$i/id", 0).toLong())
+                obj.put("kind", s("type"))
+                obj.put("title", s("title"))
+                obj.put("lang", s("lang"))
+                obj.put("selected", b("selected"))
+                obj.put("external", b("external"))
+                arr.put(obj)
+            }
+            val result = JSObject()
+            result.put("tracks", arr)
+            invoke.resolve(result)
+        } catch (e: Throwable) {
+            invoke.reject(e.message)
+        }
+    }
+
+    /** 加载外挂字幕。 */
+    @Command
+    fun addSubtitle(invoke: Invoke) {
+        val args = invoke.parseArgs(SubtitleArgs::class.java)
+        try {
+            jniCommand(arrayOf("sub-add", args.url, "select", args.title ?: "", args.lang ?: ""))
+            invoke.resolve()
+        } catch (e: Throwable) {
+            invoke.reject(e.message)
+        }
+    }
+
+    /** 截图，返回落盘路径。 */
+    @Command
+    fun screenshot(invoke: Invoke) {
+        try {
+            val dir = activity.getExternalFilesDir("screenshots")?.absolutePath
+                ?: activity.cacheDir.absolutePath
+            jniSetString("screenshot-directory", dir)
+            jniSetString("screenshot-format", "jpg")
+            jniCommand(arrayOf("screenshot"))
+            val obj = JSObject()
+            obj.put("path", dir)
+            invoke.resolve(obj)
+        } catch (e: Throwable) {
+            invoke.reject(e.message)
+        }
+    }
+
     private fun attachSurfaceView() {
         if (surfaceView != null) return
         val view = SurfaceView(activity)
@@ -234,6 +341,38 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
             String::class.java,
             java.lang.Double.TYPE,
         ).invoke(target, key, value)
+    }
+
+    private fun jniGetString(key: String, fallback: String): String {
+        val target = jni() ?: return fallback
+        return try {
+            (target.javaClass.getMethod("getPropertyString", String::class.java)
+                .invoke(target, key) as? String) ?: fallback
+        } catch (e: Throwable) { fallback }
+    }
+
+    private fun jniGetDouble(key: String, fallback: Double): Double {
+        val target = jni() ?: return fallback
+        return try {
+            (target.javaClass.getMethod("getPropertyDouble", String::class.java)
+                .invoke(target, key) as? Number)?.toDouble() ?: fallback
+        } catch (e: Throwable) { fallback }
+    }
+
+    private fun jniGetInt(key: String, fallback: Int): Int {
+        val target = jni() ?: return fallback
+        return try {
+            (target.javaClass.getMethod("getPropertyInt", String::class.java)
+                .invoke(target, key) as? Number)?.toInt() ?: fallback
+        } catch (e: Throwable) { fallback }
+    }
+
+    private fun jniGetBool(key: String, fallback: Boolean): Boolean {
+        val target = jni() ?: return fallback
+        return try {
+            (target.javaClass.getMethod("getPropertyBoolean", String::class.java)
+                .invoke(target, key) as? Boolean) ?: fallback
+        } catch (e: Throwable) { fallback }
     }
 
     private fun jniAttach(surface: Surface) {

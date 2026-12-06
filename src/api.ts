@@ -177,6 +177,23 @@ export async function importBackup(json: string): Promise<number> {
   return invoke<number>('import_backup', { json });
 }
 
+export interface PlaybackState {
+  timePos: number;
+  duration: number;
+  paused: boolean;
+  eofReached: boolean;
+  path: string;
+}
+
+export interface TrackInfo {
+  id: number;
+  kind: string;
+  title: string;
+  lang: string;
+  selected: boolean;
+  external: boolean;
+}
+
 export interface MpvHandle {
   create(): Promise<void>;
   loadFile(url: string, headers?: Record<string, string>): Promise<void>;
@@ -186,6 +203,13 @@ export interface MpvHandle {
   setRate(rate: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
   destroy(): Promise<void>;
+  getState(): Promise<PlaybackState>;
+  getProperty(key: string): Promise<string>;
+  setProperty(key: string, value: string): Promise<void>;
+  tracks(): Promise<TrackInfo[]>;
+  selectTrack(key: string, id: number): Promise<void>;
+  addSubtitle(url: string, title?: string, lang?: string): Promise<void>;
+  screenshot(): Promise<string>;
 }
 
 export const mpv: MpvHandle = {
@@ -197,4 +221,11 @@ export const mpv: MpvHandle = {
   setRate: (rate) => invoke('plugin:mpv|set_rate', { rate }),
   setVolume: (volume) => invoke('plugin:mpv|set_volume', { volume }),
   destroy: () => invoke('plugin:mpv|destroy'),
+  getState: () => invoke<PlaybackState>('plugin:mpv|get_state'),
+  getProperty: (key) => invoke<{ value: string }>('plugin:mpv|get_property', { key }).then((r) => r.value),
+  setProperty: (key, value) => invoke('plugin:mpv|set_property', { key, value }),
+  tracks: () => invoke<{ tracks: TrackInfo[] }>('plugin:mpv|tracks').then((r) => r.tracks ?? []),
+  selectTrack: (key, id) => invoke('plugin:mpv|select_track', { key, value: String(id) }),
+  addSubtitle: (url, title = '', lang = '') => invoke('plugin:mpv|add_subtitle', { url, title, lang }),
+  screenshot: () => invoke<{ path: string }>('plugin:mpv|screenshot').then((r) => r.path),
 };
