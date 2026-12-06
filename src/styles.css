@@ -142,6 +142,12 @@ input { outline: none; }
 .chip.is-active { background: var(--accent-strong); color: var(--text); }
 .chip--filter { margin-left: auto; }
 .chip--ghost { opacity: .6; }
+.dialog-input {
+  width: 100%; background: var(--input); border: 1px solid var(--divider);
+  border-radius: var(--r-input); padding: 10px 12px; font-size: 13px; color: var(--text);
+  margin-top: 6px;
+}
+.dialog code { background: var(--card-2); padding: 1px 5px; border-radius: 5px; font-size: 11px; }
 
 /* ---------- 海报流 ---------- */
 .poster-grid {

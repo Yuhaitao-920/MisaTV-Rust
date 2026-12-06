@@ -32,6 +32,13 @@ pub fn run() {
             commands::export_backup,
             commands::import_backup,
             commands::import_live,
+            commands::netdisk_qr,
+            commands::netdisk_poll,
+            commands::save_netdisk,
+            commands::webdav_list,
+            commands::save_webdav,
+            commands::parse_magnet,
+            commands::probe_range,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MisaTV-Rust");

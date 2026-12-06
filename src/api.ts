@@ -229,3 +229,27 @@ export const mpv: MpvHandle = {
   addSubtitle: (url, title = '', lang = '') => invoke('plugin:mpv|add_subtitle', { url, title, lang }),
   screenshot: () => invoke<{ path: string }>('plugin:mpv|screenshot').then((r) => r.path),
 };
+
+// ---------- 阶段5：网盘 / WebDAV / BT ----------
+export interface NetdiskConfig { provider: string; qrEndpoint: string; pollEndpoint: string; userAgent?: string; }
+export interface QrSession { provider: string; qrUrl: string; qrDataUrl: string; state: string; expiresIn: number; }
+export interface WebDavConfig { url: string; username?: string; password?: string; }
+export interface WebDavEntry { name: string; href: string; isDir: boolean; size: number; modified: string; }
+export interface BtInfo { isMagnet: boolean; infoHash?: string; displayName?: string; trackers: string[]; }
+export interface BtStream { url: string; proxy?: string; supportsRange: boolean; }
+
+export async function netdiskQr(config: NetdiskConfig): Promise<QrSession> {
+  return invoke<QrSession>('netdisk_qr', { config });
+}
+export async function netdiskPoll(config: NetdiskConfig, state: string): Promise<Record<string, unknown>> {
+  return invoke<Record<string, unknown>>('netdisk_poll', { config, state });
+}
+export async function webdavList(config: WebDavConfig, path?: string): Promise<WebDavEntry[]> {
+  return invoke<WebDavEntry[]>('webdav_list', { config, path: path ?? null });
+}
+export async function parseMagnet(uri: string): Promise<BtInfo> {
+  return invoke<BtInfo>('parse_magnet', { uri });
+}
+export async function probeRange(url: string): Promise<BtStream> {
+  return invoke<BtStream>('probe_range', { url });
+}

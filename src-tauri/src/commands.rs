@@ -226,3 +226,48 @@ pub async fn search_vods(store: State<'_, StateStore>, keyword: String) -> Resul
     });
     Ok(all)
 }
+
+// ---------- 阶段5：网盘 / WebDAV / BT ----------
+
+#[tauri::command]
+pub async fn netdisk_qr(config: services::netdisk::NetdiskConfig) -> Result<services::netdisk::QrSession, String> {
+    services::netdisk::create_session(&config).await
+}
+
+#[tauri::command]
+pub async fn netdisk_poll(config: services::netdisk::NetdiskConfig, state: String) -> Result<serde_json::Value, String> {
+    services::netdisk::poll(&config, &state).await
+}
+
+#[tauri::command]
+pub fn save_netdisk(store: State<'_, StateStore>, account: crate::models::NetdiskAccount) -> Result<(), String> {
+    let mut next = store.snapshot();
+    next.netdisks.retain(|a| a.provider != account.provider);
+    next.netdisks.push(account);
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn webdav_list(config: services::webdav::WebDavConfig, path: Option<String>) -> Result<Vec<services::webdav::WebDavEntry>, String> {
+    services::webdav::list(&config, path.as_deref()).await
+}
+
+#[tauri::command]
+pub fn save_webdav(store: State<'_, StateStore>, account: crate::models::WebDavAccount) -> Result<(), String> {
+    let mut next = store.snapshot();
+    next.webdavs.retain(|a| a.name != account.name);
+    next.webdavs.push(account);
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn parse_magnet(uri: String) -> Result<services::bt::BtInfo, String> {
+    services::bt::parse_magnet(&uri)
+}
+
+#[tauri::command]
+pub async fn probe_range(url: String) -> Result<services::bt::BtStream, String> {
+    services::bt::probe_range(&url).await
+}

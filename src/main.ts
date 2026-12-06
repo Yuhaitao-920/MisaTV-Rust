@@ -299,8 +299,11 @@ async function renderTab() {
       });
       break;
     case 'features':
-      host.innerHTML = renderFeatures();
-      bindFeatures(host);
+      host.innerHTML = renderFeatures({ settings: store.state?.settings });
+      bindFeatures(host, {
+        settings: store.state?.settings,
+        onOpenUrl: (url, title) => openPlayer(title, url),
+      });
       break;
     case 'settings':
       host.innerHTML = renderSettings(store.state?.settings, store.state?.theme ?? 'dark');

@@ -20,6 +20,33 @@ pub struct AppState {
     pub search_history: Vec<String>,
     #[serde(default)]
     pub settings: AppSettings,
+    #[serde(default)]
+    pub netdisks: Vec<NetdiskAccount>,
+    #[serde(default)]
+    pub webdavs: Vec<WebDavAccount>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetdiskAccount {
+    pub provider: String,
+    #[serde(default)]
+    pub session: String,
+    #[serde(default)]
+    pub cookie: String,
+    #[serde(default)]
+    pub token: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebDavAccount {
+    pub name: String,
+    pub url: String,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub password: String,
 }
 
 /// 设置项，对齐上游设置页分组。全部带默认值，兼容旧版 state.json。
@@ -181,6 +208,8 @@ impl Default for AppState {
             favorites: Vec::new(),
             search_history: Vec::new(),
             settings: AppSettings::default(),
+            netdisks: Vec::new(),
+            webdavs: Vec::new(),
         }
     }
 }
