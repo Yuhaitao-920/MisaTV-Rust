@@ -1,0 +1,16 @@
+[package]
+name = "tauri-plugin-mpv"
+version = "0.1.0"
+authors = ["Yuhaitao-920"]
+description = "Tauri Android plugin bridging libmpv for MisaTV-Rust"
+edition = "2021"
+rust-version = "1.77.2"
+links = "tauri-plugin-mpv"
+
+[dependencies]
+tauri = { version = "2" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[build-dependencies]
+tauri-plugin = "2"
