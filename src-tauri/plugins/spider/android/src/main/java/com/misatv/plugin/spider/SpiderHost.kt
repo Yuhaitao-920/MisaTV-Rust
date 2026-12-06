@@ -16,6 +16,7 @@ import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URLDecoder
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.zip.ZipFile
@@ -43,6 +44,8 @@ internal class SpiderHost(private val activity: Activity) {
     private val loaders = ConcurrentHashMap<String, ClassLoader>()
     private val spiders = ConcurrentHashMap<String, SpiderHolder>()
     private val initializedShells: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** 每个 dexPath 的壳初始化门闩：并发加载同一 JAR 时，后来者等待首个线程解密完成再取类。 */
+    private val shellFutures = ConcurrentHashMap<String, CompletableFuture<Void>>()
     @Volatile private var lastClassName: String? = null
 
     @Volatile private var driveCookies = mapOf<String, String>()
@@ -211,21 +214,39 @@ internal class SpiderHost(private val activity: Activity) {
     // 加固壳原生解包
     // ------------------------------------------------------------------
     private fun initShell(dexPath: String, loader: ClassLoader) {
-        if (!initializedShells.add(dexPath)) return
+        // 并发加载同一 JAR：只有拿到新建 future 的线程负责解密，其余线程等待其完成。
+        val fresh = CompletableFuture<Void>()
+        val future = shellFutures.putIfAbsent(dexPath, fresh) ?: fresh
+        val owner = future === fresh
+        if (!owner) {
+            future.join() // 异常会以 CompletionException 抛出，交给上层 err()
+            return
+        }
         try {
-            val initCls = try { Class.forName("com.github.catvod.spider.Init", false, loader) }
-                catch (_: ClassNotFoundException) { return }
-            val methods = initCls.declaredMethods.filter { it.name == "init" }
-            val target = methods.firstOrNull { m ->
-                val ps = m.parameterTypes; ps.size == 1 && ps[0].isAssignableFrom(Application::class.java)
-            } ?: methods.firstOrNull { it.parameterTypes.isEmpty() }
-                ?: return
-            val app = if (target.parameterTypes.isEmpty()) null else applicationObject()
-            if (target.parameterTypes.isNotEmpty() && app == null)
-                throw IllegalStateException("无法取得 Application: ${contextDiagnostics()}")
-            target.isAccessible = true
-            if (target.parameterTypes.isEmpty()) target.invoke(null) else target.invoke(null, app)
-        } catch (t: Throwable) { initializedShells.remove(dexPath); throw t }
+            if (initializedShells.add(dexPath)) {
+                val initCls = try { Class.forName("com.github.catvod.spider.Init", false, loader) }
+                    catch (_: ClassNotFoundException) { null }
+                if (initCls != null) {
+                    val methods = initCls.declaredMethods.filter { it.name == "init" }
+                    val target = methods.firstOrNull { m ->
+                        val ps = m.parameterTypes; ps.size == 1 && ps[0].isAssignableFrom(Application::class.java)
+                    } ?: methods.firstOrNull { it.parameterTypes.isEmpty() }
+                    if (target != null) {
+                        val app = if (target.parameterTypes.isEmpty()) null else applicationObject()
+                        if (target.parameterTypes.isNotEmpty() && app == null)
+                            throw IllegalStateException("无法取得 Application: ${contextDiagnostics()}")
+                        target.isAccessible = true
+                        if (target.parameterTypes.isEmpty()) target.invoke(null) else target.invoke(null, app)
+                    }
+                }
+            }
+            future.complete(null)
+        } catch (t: Throwable) {
+            initializedShells.remove(dexPath)
+            shellFutures.remove(dexPath, future)
+            future.completeExceptionally(t)
+            throw t
+        }
     }
 
     private fun applicationObject(): Application? {

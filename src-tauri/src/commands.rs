@@ -1,3 +1,4 @@
+use futures::stream::{self, StreamExt};
 use tauri::{Manager, State};
 
 use crate::{
@@ -5,6 +6,10 @@ use crate::{
     services::{self, cms},
     state::StateStore,
 };
+
+/// 并发抓取站点数量上限。加固壳每站点首次加载需解压 + 初始化，过高会拖慢整机，
+/// 8 路并发即可把 98 站点从数分钟压到十几秒。
+const FETCH_CONCURRENCY: usize = 8;
 
 #[tauri::command]
 pub fn get_state(store: State<'_, StateStore>) -> AppState {
@@ -209,17 +214,33 @@ pub async fn fetch_home<R: tauri::Runtime>(
         page_count: 1,
     };
 
-    for site in &sites {
-        let part = if site.site_type == 3 || site.api.starts_with("csp_") {
-            if spider_url.is_empty() {
-                continue;
-            }
-            services::spider_runtime::fetch_home(
-                &app, site, &spider_url, type_id.as_deref(), result.page,
-            ).await
-        } else {
-            cms::fetch_home(site, type_id.as_deref(), result.page).await
-        };
+    // 有界并发：每站点独立抓，避免 98 个站点串行导致首页要等几分钟。
+    let site_count = sites.len();
+    let page_num = result.page;
+    let parts = stream::iter(sites.into_iter().map(|site| {
+        let app = app.clone();
+        let spider = spider_url.clone();
+        let type_id = type_id.clone();
+        async move {
+            let part = if site.site_type == 3 || site.api.starts_with("csp_") {
+                if spider.is_empty() {
+                    return None;
+                }
+                services::spider_runtime::fetch_home(
+                    &app, &site, &spider, type_id.as_deref(), page_num,
+                ).await
+            } else {
+                cms::fetch_home(&site, type_id.as_deref(), page_num).await
+            };
+            Some((site.name.clone(), part))
+        }
+    }))
+    .buffer_unordered(FETCH_CONCURRENCY)
+    .collect::<Vec<_>>()
+    .await;
+
+    for item in parts.into_iter().flatten() {
+        let (name, part) = item;
         match part {
             Ok(part) => {
                 if result.categories.is_empty() {
@@ -229,12 +250,11 @@ pub async fn fetch_home<R: tauri::Runtime>(
                 result.list.extend(part.list);
             }
             Err(e) => {
-                log::warn!("首页站点 {} 取数据失败: {}", site.name, e);
-                continue;
+                log::warn!("首页站点 {} 取数据失败: {}", name, e);
             }
         }
     }
-    log::info!("首页加载完成: {} 个站点, {} 条数据", sites.len(), result.list.len());
+    log::info!("首页加载完成: {} 个站点, {} 条数据", site_count, result.list.len());
     Ok(result)
 }
 
@@ -256,21 +276,37 @@ pub async fn search_vods<R: tauri::Runtime>(
         .filter(|s| s.enabled && s.searchable)
         .collect();
 
-    // 蜘蛛站点与直接 API 站点分别处理（蜘蛛需要 AppHandle 加载 JAR）
+    // 有界并发：搜索同样并行下发，避免长尾站点拖慢整体响应。
+    let site_count = sites.len();
+    let parts = stream::iter(sites.into_iter().map(|site| {
+        let app = app.clone();
+        let spider = spider_url.clone();
+        let kw = keyword.clone();
+        async move {
+            let part = if site.site_type == 3 || site.api.starts_with("csp_") {
+                if spider.is_empty() {
+                    return None;
+                }
+                services::spider_runtime::search(&app, &site, &spider, &kw).await
+            } else {
+                cms::search(&site, &kw).await
+            };
+            Some((site.name.clone(), part))
+        }
+    }))
+    .buffer_unordered(FETCH_CONCURRENCY)
+    .collect::<Vec<_>>()
+    .await;
+
     let mut all = Vec::new();
-    for site in &sites {
-        let part = if site.site_type == 3 || site.api.starts_with("csp_") {
-            if spider_url.is_empty() { continue; }
-            services::spider_runtime::search(&app, site, &spider_url, &keyword).await
-        } else {
-            cms::search(site, &keyword).await
-        };
+    for item in parts.into_iter().flatten() {
+        let (name, part) = item;
         match part {
             Ok(part) => all.extend(part.list),
-            Err(e) => log::warn!("搜索站点 {} 失败: {}", site.name, e),
+            Err(e) => log::warn!("搜索站点 {} 失败: {}", name, e),
         }
     }
-    log::info!("搜索 \"{}\" 完成: {} 个站点, {} 条结果", keyword, sites.len(), all.len());
+    log::info!("搜索 \"{}\" 完成: {} 个站点, {} 条结果", keyword, site_count, all.len());
 
     let mut seen = std::collections::HashSet::new();
     all.retain(|vod| {
