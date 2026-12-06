@@ -34,7 +34,7 @@ const groups = [
   },
 ];
 
-export function renderSettings(): string {
+export function renderSettings(onImport?: () => void): string {
   return `
     <div class="page" id="page-settings">
       <div class="topbar"><div class="topbar__brand">设置</div></div>
@@ -46,7 +46,7 @@ export function renderSettings(): string {
             ${g.items
               .map(
                 (i) => `
-                <div class="setting-item">
+                <div class="setting-item" ${g.title === '订阅' && i.label.startsWith('导入') ? 'data-import' : ''}>
                   <span class="setting-item__label">${i.label}</span>
                   ${i.value ? `<span class="setting-item__value">${i.value}</span>` : ''}
                 </div>`,
@@ -57,4 +57,8 @@ export function renderSettings(): string {
         .join('')}
       <div class="empty">当前为设置页骨架，分组与顺序对齐上游；具体项将在阶段 3 接入持久化。</div>
     </div>`;
+}
+
+export function bindSettings(root: HTMLElement, onImport?: () => void) {
+  root.querySelector('[data-import]')?.addEventListener('click', () => onImport?.());
 }

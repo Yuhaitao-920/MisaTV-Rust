@@ -1,5 +1,6 @@
 mod commands;
 mod models;
+mod services;
 mod state;
 
 use tauri::Manager;
@@ -18,6 +19,10 @@ pub fn run() {
             commands::get_state,
             commands::set_state,
             commands::open_external,
+            commands::import_subscription,
+            commands::list_sites,
+            commands::fetch_home,
+            commands::search_vods,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MisaTV-Rust");

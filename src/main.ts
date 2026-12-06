@@ -1,14 +1,13 @@
 import './styles.css';
-import { icons } from './components/icons';
-import { bindNav, renderNav, tabs, type TabKey } from './components/nav';
-import { acceptEula } from './api';
+import { acceptEula, fetchHome, importSubscription, type Vod, type VodList } from './api';
+import { bindNav, renderNav, type TabKey } from './components/nav';
 import { store } from './store';
 import { bindHome, renderHome } from './pages/home';
 import { bindSearch, renderSearch } from './pages/search';
 import { renderLive } from './pages/live';
 import { bindLibrary, renderLibrary } from './pages/library';
 import { bindFeatures, renderFeatures } from './pages/features';
-import { renderSettings } from './pages/settings';
+import { bindSettings, renderSettings } from './pages/settings';
 import { bindDetail, renderDetail } from './pages/detail';
 import { bindPlayer, renderPlayer } from './pages/player';
 
@@ -24,6 +23,7 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 let currentTab: TabKey = 'home';
 let overlay: 'none' | 'detail' | 'player' = 'none';
 let currentTitle = '';
+let currentVod: Vod | null = null;
 
 function shell(): string {
   return `
@@ -54,10 +54,52 @@ function renderEula() {
   });
 }
 
+function renderImportDialog(onDone: () => void) {
+  const el = document.createElement('div');
+  el.className = 'overlay';
+  el.innerHTML = `
+    <div class="dialog">
+      <h2>导入订阅</h2>
+      <p>粘贴 TVBox JSON 的 URL，或直接粘贴 JSON 内容。本项目不内置任何站源。</p>
+      <div class="search-bar"><input id="sub-input" placeholder="订阅 URL 或 JSON" /></div>
+      <div class="dialog__actions">
+        <button class="btn-ghost" data-close>取消</button>
+        <button class="btn-primary" data-import>导入</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector('[data-close]')?.addEventListener('click', close);
+  el.querySelector('[data-import]')?.addEventListener('click', async () => {
+    const input = el.querySelector<HTMLInputElement>('#sub-input');
+    const text = input?.value.trim() ?? '';
+    if (!text) return;
+    const btn = el.querySelector<HTMLButtonElement>('[data-import]')!;
+    btn.textContent = '导入中…';
+    try {
+      const count = await importSubscription(text);
+      close();
+      await store.init();
+      onDone();
+      showToast(`已导入 ${count} 个站点`);
+    } catch (e) {
+      btn.textContent = '导入';
+      showToast(`导入失败：${String(e)}`);
+    }
+  });
+}
+
+function showToast(message: string) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
 function render() {
   app.innerHTML = shell();
-  renderTab();
-
+  void renderTab();
   if (store.state && !store.state.eulaAccepted) renderEula();
 }
 
@@ -73,20 +115,42 @@ async function renderTab() {
   }
 
   if (overlay === 'detail') {
-    host.innerHTML = renderDetail(currentTitle);
+    host.innerHTML = renderDetail(currentTitle, currentVod);
     navSlot.innerHTML = '';
     bindDetail(host, () => openPlayer(currentTitle), () => goBack());
     return;
   }
 
   switch (currentTab) {
-    case 'home':
-      host.innerHTML = renderHome();
-      bindHome(host, (title) => openDetail(title));
+    case 'home': {
+      let list: VodList = { list: [], categories: [], page: 1, pageCount: 1 };
+      try {
+        list = await fetchHome();
+      } catch {
+        // 预览环境忽略
+      }
+      host.innerHTML = renderHome(list.list, list.categories, store.state?.sites ?? []);
+      bindHome(host, {
+        openDetail: (id, title) => openDetail(id, title),
+        openImport: () => renderImportDialog(() => void renderTab()),
+        onCategory: (typeId) => {
+          void fetchHome(null, typeId || null, 1)
+            .then((next) => {
+              host.innerHTML = renderHome(next.list, next.categories, store.state?.sites ?? []);
+              bindHome(host, {
+                openDetail: (id, title) => openDetail(id, title),
+                openImport: () => renderImportDialog(() => void renderTab()),
+                onCategory: () => {},
+              });
+            })
+            .catch(() => {});
+        },
+      });
       break;
+    }
     case 'search':
       host.innerHTML = renderSearch();
-      bindSearch(host);
+      bindSearch(host, (vod) => openDetail(vod.id, vod.name, vod));
       break;
     case 'live':
       host.innerHTML = renderLive();
@@ -101,35 +165,37 @@ async function renderTab() {
       break;
     case 'settings':
       host.innerHTML = renderSettings();
+      bindSettings(host, () => renderImportDialog(() => void renderTab()));
       break;
   }
 
   navSlot.innerHTML = renderNav(currentTab, (key) => {
     currentTab = key;
-    renderTab();
+    void renderTab();
   });
   bindNav(navSlot, (key) => {
     currentTab = key;
-    renderTab();
+    void renderTab();
   });
 }
 
-function openDetail(title: string) {
+function openDetail(id: string, title: string, vod: Vod | null = null) {
   currentTitle = title;
+  currentVod = vod ?? { id, name: title };
   overlay = 'detail';
-  renderTab();
+  void renderTab();
 }
 
 function openPlayer(title: string) {
   currentTitle = title;
   overlay = 'player';
-  renderTab();
+  void renderTab();
 }
 
 function goBack() {
   overlay = 'none';
   document.body.style.background = '';
-  renderTab();
+  void renderTab();
 }
 
 window.addEventListener('keydown', (e) => {
@@ -138,7 +204,6 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Android 物理返回键在 WebView 中会派发 popstate；这里压一层历史记录接管。
 window.history.pushState({ misatv: true }, '');
 window.addEventListener('popstate', () => {
   if (overlay !== 'none') {
@@ -149,6 +214,5 @@ window.addEventListener('popstate', () => {
   }
 });
 
-void tabs;
 await store.init();
 render();

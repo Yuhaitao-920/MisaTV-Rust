@@ -1,6 +1,11 @@
+use futures::future::join_all;
 use tauri::State;
 
-use crate::{models::AppState, state::StateStore};
+use crate::{
+    models::{AppState, SiteConfig, Vod, VodList},
+    services::cms,
+    state::StateStore,
+};
 
 #[tauri::command]
 pub fn get_state(store: State<'_, StateStore>) -> AppState {
@@ -18,4 +23,114 @@ pub fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> Result<usize, String> {
+    let body = if text.trim_start().starts_with("http://") || text.trim_start().starts_with("https://") {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let response = client
+            .get(&text)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13)")
+            .send()
+            .await
+            .map_err(|e| format!("下载订阅失败: {e}"))?;
+        response.text().await.map_err(|e| e.to_string())?
+    } else {
+        text
+    };
+
+    let sites = cms::parse_subscription(&body)?;
+    let mut next = store.snapshot();
+    for site in &sites {
+        if let Some(existing) = next.site_configs.iter_mut().find(|s| s.key == site.key) {
+            *existing = site.clone();
+        } else {
+            next.site_configs.push(site.clone());
+        }
+    }
+    next.sites = next.site_configs.iter().map(|s| s.name.clone()).collect();
+    let count = sites.len();
+    store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
+    Ok(count)
+}
+
+#[tauri::command]
+pub fn list_sites(store: State<'_, StateStore>) -> Vec<SiteConfig> {
+    store
+        .snapshot()
+        .site_configs
+        .into_iter()
+        .filter(|s| s.enabled)
+        .collect()
+}
+
+#[tauri::command]
+pub async fn fetch_home(
+    store: State<'_, StateStore>,
+    site_key: Option<String>,
+    type_id: Option<String>,
+    page: Option<i32>,
+) -> Result<VodList, String> {
+    let state = store.snapshot();
+    let sites: Vec<SiteConfig> = state
+        .site_configs
+        .into_iter()
+        .filter(|s| s.enabled && site_key.as_ref().is_none_or(|k| &s.key == k))
+        .collect();
+
+    let mut result = VodList {
+        list: Vec::new(),
+        categories: Vec::new(),
+        page: page.unwrap_or(1),
+        page_count: 1,
+    };
+
+    for site in sites {
+        match cms::fetch_home(&site, type_id.as_deref(), result.page).await {
+            Ok(part) => {
+                if result.categories.is_empty() {
+                    result.categories = part.categories;
+                }
+                result.page_count = result.page_count.max(part.page_count);
+                result.list.extend(part.list);
+            }
+            Err(_) => continue,
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn search_vods(store: State<'_, StateStore>, keyword: String) -> Result<Vec<Vod>, String> {
+    let keyword = keyword.trim().to_string();
+    if keyword.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sites: Vec<SiteConfig> = store
+        .snapshot()
+        .site_configs
+        .into_iter()
+        .filter(|s| s.enabled && s.searchable)
+        .collect();
+
+    let tasks: Vec<_> = sites.iter().map(|site| cms::search(site, &keyword)).collect();
+    let results = join_all(tasks).await;
+
+    let mut all = Vec::new();
+    for result in results {
+        if let Ok(part) = result {
+            all.extend(part.list);
+        }
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    all.retain(|vod| {
+        let key = format!("{}|{}", vod.name, vod.year.clone().unwrap_or_default());
+        seen.insert(key)
+    });
+    Ok(all)
 }
