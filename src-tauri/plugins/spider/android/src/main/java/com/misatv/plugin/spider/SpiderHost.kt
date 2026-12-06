@@ -33,9 +33,9 @@ internal class SpiderHost(private val activity: Activity) {
     private val appContext: Context = activity.applicationContext
 
     init {
-        // 与 Tauri app_data_dir()/logs 对齐：dataDir/<packageName>/logs
+        // 与 Tauri app_data_dir()/logs 对齐：实测 app_data_dir = /data/user/0/<包名>
         try {
-            val dir = File(File(appContext.applicationInfo.dataDir, activity.packageName), "logs")
+            val dir = File(appContext.applicationInfo.dataDir, "logs")
             com.github.catvod.crawler.SpiderDebug.setLogDir(dir)
         } catch (_: Throwable) {}
     }
@@ -245,6 +245,16 @@ internal class SpiderHost(private val activity: Activity) {
                 (m.invoke(null) as? Application)?.let { return it }
             } catch (_: Throwable) {}
         }
+        // ContextImpl.mPackageInfo.mApplication 兜底
+        try {
+            var base: Context? = appContext
+            repeat(8) { base = (base as? ContextWrapper)?.baseContext ?: base }
+            base?.let { b ->
+                val pkg = b.javaClass.getDeclaredField("mPackageInfo").apply { isAccessible = true }.get(b)
+                (pkg.javaClass.getDeclaredField("mApplication").apply { isAccessible = true }
+                    .get(pkg) as? Application)?.let { return it }
+            }
+        } catch (_: Throwable) {}
         return null
     }
 

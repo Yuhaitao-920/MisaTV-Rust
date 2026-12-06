@@ -95,6 +95,22 @@ pub fn sync_drive_accounts<R: Runtime>(
     }
 }
 
+/// TVBox 约定：`csp_Xxx` → `com.github.catvod.spider.Xxx`，其余按全类名/补包名。
+/// 订阅里的 api 是展示用的别名，必须映射后才能交给 DexClassLoader。
+pub fn spider_class_name(api: &str) -> String {
+    let mut value = api.trim();
+    if let Some(q) = value.find('?') {
+        value = &value[..q];
+    }
+    if value.starts_with("csp_") {
+        format!("com.github.catvod.spider.{}", &value[4..])
+    } else if value.contains('.') {
+        value.to_string()
+    } else {
+        format!("com.github.catvod.spider.{value}")
+    }
+}
+
 /// 加载一个蜘蛛站点（csp_* 类名），复用已加载实例。
 async fn load_site<R: Runtime>(
     app: &impl Manager<R>,
@@ -110,9 +126,11 @@ async fn load_site<R: Runtime>(
         .to_string_lossy()
         .into_owned();
     let key = site.key.clone();
+    let class_name = spider_class_name(&site.api);
+    log::info!("蜘蛛站点 {} → 类名 {}", site.name, class_name);
     let res = app.spider().load_spider(LoadSpiderArgs {
         paths: vec![jar.to_string_lossy().into_owned()],
-        class_name: site.api.clone(),
+        class_name,
         ext: site.ext.clone(),
         cache_dir,
         instance_key: key.clone(),
@@ -149,6 +167,31 @@ async fn call<R: Runtime>(
 
 fn is_spider_site(site: &SiteConfig) -> bool {
     site.site_type == 3 || site.api.starts_with("csp_") || site.api.starts_with("com.github.catvod")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spider_class_name;
+
+    #[test]
+    fn maps_tvbox_aliases() {
+        assert_eq!(
+            spider_class_name("csp_NewDouBanGuard"),
+            "com.github.catvod.spider.NewDouBanGuard"
+        );
+        assert_eq!(
+            spider_class_name("csp_AiNewYiDong4KGuard"),
+            "com.github.catvod.spider.AiNewYiDong4KGuard"
+        );
+        assert_eq!(
+            spider_class_name("com.custom.Spider"),
+            "com.custom.Spider"
+        );
+        assert_eq!(
+            spider_class_name("MySpider?a=1"),
+            "com.github.catvod.spider.MySpider"
+        );
+    }
 }
 
 /// 通过蜘蛛获取首页/分类，返回 VodList。
