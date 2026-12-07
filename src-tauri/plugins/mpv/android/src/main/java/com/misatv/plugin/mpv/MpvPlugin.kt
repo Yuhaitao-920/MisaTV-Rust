@@ -3,7 +3,6 @@ package com.misatv.plugin.mpv
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.graphics.Color
-import android.graphics.PixelFormat
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -121,10 +120,32 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                     obj.put("type", event.javaClass.simpleName)
                     obj.put("raw", event.toString())
                     if (event is LibMpv.Event.PropertyChange) {
-                        props[event.name] = event.value.toPlainValue()
+                        val value = event.value.toPlainValue()
+                        props[event.name] = value
+                        // 关键起播属性落盘：loadFile 成功但无画面时，靠这些判断卡在哪一步。
+                        when (event.name) {
+                            "duration", "time-pos", "pause", "path", "video-params", "track-list" ->
+                                log("INFO", "prop ${event.name}=$value")
+                        }
                     }
-                    if (event is LibMpv.Event.EndFile) {
-                        log("INFO", "mpv EndFile: reason=${event.reason}, error=${event.error}")
+                    when (event) {
+                        // mpv 内核的真实错误（demuxer / http / vo）只走 LogMessage，
+                        // 不记录它就无法区分「流打不开」和「画面被 WebView 盖住」。
+                        is LibMpv.Event.LogMessage ->
+                            if (event.level <= LibMpv.LogLevel.Warn.nativeValue) {
+                                log("MPV", "L${event.level} ${event.prefix}: ${event.text.take(300)}")
+                            }
+                        is LibMpv.Event.StartFile -> log("INFO", "mpv StartFile: entry=${event.playlistEntryId}")
+                        is LibMpv.Event.EndFile ->
+                            log("INFO", "mpv EndFile: reason=${event.reason}, error=${event.error}")
+                        is LibMpv.Event.SimpleEvent -> when (event) {
+                            LibMpv.Event.SimpleEvent.FileLoaded -> log("INFO", "mpv FileLoaded")
+                            LibMpv.Event.SimpleEvent.VideoReconfig -> log("INFO", "mpv VideoReconfig")
+                            LibMpv.Event.SimpleEvent.AudioReconfig -> log("INFO", "mpv AudioReconfig")
+                            LibMpv.Event.SimpleEvent.PlaybackRestart -> log("INFO", "mpv PlaybackRestart")
+                            else -> Unit
+                        }
+                        else -> Unit
                     }
                     trigger("event", obj)
                 }
@@ -437,8 +458,11 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     private fun attachSurfaceView() {
         if (surfaceView != null) return
         val view = SurfaceView(activity)
+        // 对齐 libmpv-android 官方示例 PlayerView：SurfaceView 用默认 OPAQUE 格式。
+        // mediacodec_embed VO 把视频帧直接送进 MediaCodec 的 Surface，透明格式
+        // （RGBA_8888 + alpha）会让画面渲染成黑屏 —— 这正是「loadFile 成功但没画面」
+        // 的根因之一。ZOrderOnTop=false 让它垫在 WebView 下，WebView 透明区即可见。
         view.setZOrderOnTop(false)
-        view.holder.setFormat(PixelFormat.TRANSPARENT)
 
         val decor = activity.window.decorView as ViewGroup
         val params = FrameLayout.LayoutParams(

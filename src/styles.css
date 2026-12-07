@@ -363,7 +363,19 @@ input { outline: none; }
 .cast img { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; background: var(--card-2); }
 
 /* ---------- 播放器 ---------- */
-.player-page { position: absolute; inset: 0; background: #000; overflow: hidden; }
+/*
+ * mpv 的 SurfaceView 由原生插件垫在 WebView 之下（decorView index 0）。
+ * 若 .app / body 保留不透明背景，WebView 会把底下的视频整块盖住 —— 表现就是
+ * 「loadFile 成功、内核有 FileLoaded，但屏幕上只有控制条、没有画面」。
+ * 进入播放器时 body 由 JS 置 transparent，这里再把 .app / page-host 一并打通。
+ */
+body:has(.player-page[data-ready="true"]) .app,
+body:has(.player-page[data-ready="true"]) .page-host {
+  background: transparent !important;
+}
+/* 播放器进入全屏沉浸（上游 player_page.dart 的 immersiveSticky）：系统栏隐藏，
+ * 竖屏时读到的 --safe-bottom 不再适用，否则底部控制条会多出一大块空档。 */
+.player-page { position: absolute; inset: 0; background: #000; overflow: hidden; --safe-top: 0px; --safe-bottom: 0px; }
 .player-page[data-ready="true"] { background: transparent; }
 .player-surface { position: absolute; inset: 0; }
 .player-surface__placeholder {
@@ -463,7 +475,9 @@ input { outline: none; }
   .player-controls { padding-left: 10px; padding-right: 10px; }
   .player-top { padding-left: 8px; padding-right: 8px; gap: 6px; }
   .player-top__actions .icon-btn { width: 32px; height: 32px; }
-  .player-center { gap: 14px; }
+  /* 对齐上游 _isMobile：手机端不常驻中间三段圆钮，单击画面唤出控制条即可。
+   * 这三枚上一集/播放/下一集圆钮是「三段式按键」的来源，桌面端才保留。 */
+  .player-center { display: none; }
 }
 
 /* ---------- 通用页面 ---------- */

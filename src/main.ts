@@ -1098,9 +1098,11 @@ function renderBackButton() {
   app.dataset.overlay = overlay;
   const slot = app.querySelector<HTMLElement>('#back-slot');
   if (!slot) return;
-  slot.innerHTML = navStack.length > 0 || overlay !== 'none'
+  // 播放器页顶栏已有返回键（对齐上游 player_page.dart），底部悬浮键会与控制条
+  // 重叠、加重底部拥挤，这里不渲染。
+  slot.innerHTML = overlay === 'player' ? '' : (navStack.length > 0 || overlay !== 'none'
     ? `<button class="back-fab" id="back-fab" title="返回上一级">${icons.back}<span>返回</span></button>`
-    : '';
+    : '');
   slot.querySelector('#back-fab')?.addEventListener('click', () => goBack());
 }
 
