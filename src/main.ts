@@ -11,6 +11,8 @@ import {
   importBackup,
   importLive,
   importSubscription,
+  normalizeSpiderPlay,
+  openExternal,
   recordHistory,
   recordSearch,
   resolvePlay,
@@ -791,34 +793,10 @@ function isDirectUrl(url: string): boolean {
   return /^(https?:\/\/|magnet:|\/|file:)/i.test(url);
 }
 
-/** 把 TVBox 的 header 字符串（JSON 或 "k:v,k:v"）解析为请求头字典。 */
-function parsePlayHeaders(raw?: string): Record<string, string> {
-  if (!raw) return {};
-  const trimmed = raw.trim();
-  if (!trimmed) return {};
-  try {
-    if (trimmed.startsWith('{')) {
-      const obj = JSON.parse(trimmed);
-      if (obj && typeof obj === 'object') {
-        return Object.fromEntries(
-          Object.entries(obj).map(([k, v]) => [k, String(v)]),
-        );
-      }
-    }
-  } catch {
-    // 不是 JSON，回退到逗号分隔格式
-  }
-  const out: Record<string, string> = {};
-  for (const pair of trimmed.split(/[&,]/)) {
-    const idx = pair.indexOf(':');
-    if (idx > 0) out[pair.slice(0, idx).trim()] = pair.slice(idx + 1).trim();
-  }
-  return out;
-}
-
 /**
- * 进入播放器前解析地址：蜘蛛站点返回的选集地址可能是内部 id，
- * 需要 playerContent 换成真实直链。解析失败时仍用原地址尝试播放。
+ * 进入播放器前解析地址：对齐上游 normalizeSpiderPlay —— 蜘蛛返回的选集地址
+ * 可能是内部 id，需要 playerContent 换成真实直链，并保留解析出的请求头。
+ * 解析失败时仍用原地址尝试播放，避免点播完全无反应。
  */
 async function enterPlayer(title: string, url: string) {
   currentTitle = title;
@@ -831,8 +809,15 @@ async function enterPlayer(title: string, url: string) {
     const flag = currentVod?.playFrom?.split('$$$')[0] ?? '';
     try {
       const resolved = await resolvePlay(key, flag, url);
-      if (resolved?.url) currentPlayUrl = resolved.url;
-      currentPlayHeaders = parsePlayHeaders(resolved?.header);
+      const result = normalizeSpiderPlay(resolved, flag);
+      if (result.url) currentPlayUrl = result.url;
+      currentPlayHeaders = result.headers;
+      if (result.externalLink) {
+        // 磁力/电驴：内置 mpv 不处理，交给系统播放器。
+        void openExternal(result.externalLink);
+        return;
+      }
+      if (result.message && !result.playable) showToast(result.message);
     } catch {
       // 解析失败保留原地址
     }
