@@ -15,6 +15,7 @@ import {
   openExternal,
   recordHistory,
   recordSearch,
+  resolveParse,
   resolvePlay,
   toggleFavorite,
   type AppSettings,
@@ -794,9 +795,10 @@ function isDirectUrl(url: string): boolean {
 }
 
 /**
- * 进入播放器前解析地址：对齐上游 normalizeSpiderPlay —— 蜘蛛返回的选集地址
- * 可能是内部 id，需要 playerContent 换成真实直链，并保留解析出的请求头。
- * 解析失败时仍用原地址尝试播放，避免点播完全无反应。
+ * 进入播放器前的完整解析链（对齐上游）：
+ *   playerContent → normalizeSpiderPlay → parses[] JSON 接口 / 网页嗅探。
+ * VIP flags 与 parse=1 的线路都会进入解析引擎；解析失败保留原地址，
+ * 避免点播完全无反应。
  */
 async function enterPlayer(title: string, url: string) {
   currentTitle = title;
@@ -805,23 +807,46 @@ async function enterPlayer(title: string, url: string) {
   if (!currentEpisodes.length) currentEpisodes = [];
 
   const key = siteKeyOf(currentVod?.source);
-  if (url && !isDirectUrl(url) && key) {
-    const flag = currentVod?.playFrom?.split('$$$')[0] ?? '';
+  const flag = currentVod?.playFrom?.split('$$$')[0] ?? '';
+  let play = normalizeSpiderPlay(url, flag);
+
+  if (key && url) {
     try {
       const resolved = await resolvePlay(key, flag, url);
-      const result = normalizeSpiderPlay(resolved, flag);
-      if (result.url) currentPlayUrl = result.url;
-      currentPlayHeaders = result.headers;
-      if (result.externalLink) {
+      play = normalizeSpiderPlay(resolved, flag);
+      if (play.externalLink) {
         // 磁力/电驴：内置 mpv 不处理，交给系统播放器。
-        void openExternal(result.externalLink);
+        void openExternal(play.externalLink);
         return;
       }
-      if (result.message && !result.playable) showToast(result.message);
     } catch {
-      // 解析失败保留原地址
+      // 蜘蛛解析失败时保留原始选集地址，继续走解析链/直链尝试。
     }
   }
+
+  if (play.url) currentPlayUrl = play.url;
+  currentPlayHeaders = play.headers;
+
+  const vip = !!store.state?.flags?.some((f) => f === flag);
+  if (play.url && (play.parse !== 0 || vip)) {
+    const click = store.state?.siteConfigs?.find((s) => s.key === key)?.click ?? '';
+    showToast('正在 VIP / 网页解析…');
+    try {
+      const parsed = await resolveParse(play.url, play.headers, click);
+      if (parsed?.url) {
+        currentPlayUrl = parsed.url;
+        currentPlayHeaders = { ...play.headers, ...parsed.headers };
+        showToast(`解析成功（${parsed.via || '解析接口'}）`);
+      } else {
+        showToast(play.message || '解析接口与网页嗅探都没有找到可播放地址');
+      }
+    } catch (e) {
+      showToast(`解析失败：${e instanceof Error ? e.message : String(e)}`);
+    }
+  } else if (play.message && !play.playable) {
+    showToast(play.message);
+  }
+
   overlay = 'player';
   void renderTab();
 }
