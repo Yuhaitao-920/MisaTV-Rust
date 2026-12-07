@@ -18,8 +18,10 @@ function esc(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
+/** 格式化时长（对齐上游 _fmt）：非法值/超大值一律归零，避免 mpv 属性偶发
+ *  未初始化内存值（实测 4.05E29、89128.96）显示成「123288:44:48」。 */
 function fmt(sec: number): string {
-  if (!isFinite(sec) || sec < 0) sec = 0;
+  if (!isFinite(sec) || sec < 0 || sec > 1.0e9) sec = 0;
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = Math.floor(sec % 60);
@@ -173,7 +175,6 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   const totalEl = root.querySelector<HTMLElement>('#player-time-total')!;
   const controls = root.querySelector<HTMLElement>('#player-controls')!;
   const top = root.querySelector<HTMLElement>('#player-top')!;
-  const center = root.querySelector<HTMLElement>('#player-center')!;
   const sheet = root.querySelector<HTMLElement>('#player-sheet')!;
   const toastEl = root.querySelector<HTMLElement>('#player-toast')!;
   const volumeBox = root.querySelector<HTMLElement>('#player-volume')!;
@@ -254,14 +255,6 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     e.stopPropagation();
     showEpisodes();
   });
-  const seekBy = (seconds: number) => {
-    if (!started || !surface.dataset.mpvReady) {
-      toast('暂无可播放内容');
-      return;
-    }
-    mpv.seek(seconds).catch(() => {});
-    toast(seconds < 0 ? '« 10 秒' : '» 10 秒');
-  };
   let currentEpisode = 0;
   const switchEpisode = (delta: number) => {
     const target = currentEpisode + delta;
@@ -414,7 +407,10 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   window.addEventListener('pointermove', (e) => { if (seeking) seekToRatio(e.clientX); });
   window.addEventListener('pointerup', () => { seeking = false; });
 
-  // 手势：单击显示/隐藏控制，左右半屏点击快退/快进，上下滑动调音量
+  // 手势对齐上游 player_page.dart：
+  //   - 右半屏上下滑动调音量，左半屏上下滑动调亮度（本包无系统亮度插件，仅提示）；
+  //   - 单击只切换播放/暂停，取消「点左右半屏快退/快进」（用户要求，改由进度条拖拽）；
+  //   - 避开上下系统栏手势区，滑动量按可用高度的 65% 换算（上游 _onVerticalDragUpdate）。
   let touchStart: { x: number; y: number; t: number } | null = null;
   let volume = 100;
   const setVolume = (v: number) => {
@@ -426,20 +422,36 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     clearTimeout((volumeBox as unknown as { _t?: number })._t!);
     (volumeBox as unknown as { _t?: number })._t = window.setTimeout(() => (volumeBox.style.display = 'none'), 1200);
   };
+  const isVolumeZone = (clientX: number) => {
+    const rect = surface.getBoundingClientRect();
+    return clientX >= rect.left + rect.width / 2;
+  };
+  const inSafeDragZone = (clientY: number) => {
+    const rect = surface.getBoundingClientRect();
+    const guard = 48; // 上游 topGuard/bottomGuard：避开状态栏与系统导航栏手势区
+    return clientY >= rect.top + guard && clientY <= rect.bottom - guard;
+  };
   surface.addEventListener('pointerdown', (e) => { touchStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
   surface.addEventListener('pointerup', (e) => {
     if (!touchStart) return;
     const dx = e.clientX - touchStart.x;
     const dy = e.clientY - touchStart.y;
     const dt = Date.now() - touchStart.t;
+    const volZone = isVolumeZone(e.clientX);
     touchStart = null;
-    if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx)) {
-      setVolume(volume + (dy < 0 ? 10 : -10));
-    } else if (Math.abs(dx) < 30 && Math.abs(dy) < 30 && dt < 400) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) && inSafeDragZone(e.clientY)) {
+      // 上游 delta = -dy / (usableHeight * 0.65)，再按 0..1 音量映射。
       const rect = surface.getBoundingClientRect();
-      if (e.clientX < rect.left + rect.width * 0.35) seekBy(-10);
-      else if (e.clientX > rect.left + rect.width * 0.65) seekBy(10);
-      else void togglePlay();
+      const usable = Math.max(1, rect.height - 96);
+      const delta = -dy / (usable * 0.65);
+      if (volZone) {
+        setVolume(volume + delta * 100);
+      } else {
+        // 无系统亮度插件：左半屏滑动给出提示，不改变 mpv 音量。
+        toast('左半屏为亮度区（本设备未启用）');
+      }
+    } else if (Math.abs(dx) < 30 && Math.abs(dy) < 30 && dt < 400) {
+      void togglePlay();
     }
     showControls();
   });

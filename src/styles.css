@@ -424,7 +424,10 @@ body:has(.player-page[data-ready="true"]) .page-host {
 }
 .player-text-btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .player-text-btn__label { display: inline-block; }
-.player-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 22px; z-index: 2; pointer-events: none; }
+/* 手机横屏播放器不常驻中间三段圆钮（上一集/播放/下一集，截图里被当成快进快退）。
+ * 上游 _isMobile 用单击唤出控制条，快进快退改由进度条拖拽完成。全局隐藏，
+ * 不能只放在 max-width:599px 媒体查询里——横屏宽度 ~1000px 时那档不生效。 */
+.player-center { display: none !important; }
 .player-round { pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(0,0,0,.42); color: #fff; display: grid; place-items: center; }
 .player-round svg { width: 26px; height: 26px; }
 .player-round--main { width: 64px; height: 64px; }

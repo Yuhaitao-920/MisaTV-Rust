@@ -3,10 +3,14 @@ package com.misatv.plugin.mpv
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.os.Build
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.webkit.WebView
 import android.widget.FrameLayout
 import app.tauri.annotation.Command
@@ -91,6 +95,35 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /**
+     * 进入沉浸式全屏：横屏播放时系统导航栏会从底部移到右侧，
+     * 挡住控制栏最右边的按钮（截图里被红圈标出的系统返回/主页/菜单）。
+     * 对齐上游全屏播放：进入播放器即隐藏状态栏与导航栏，单击屏幕才唤出。
+     * API 30+ 用 WindowInsetsController，低版本用 IMMERSIVE_STICKY flag 兜底。
+     */
+    private fun enterImmersiveFullscreen() {
+        activity.runOnUiThread {
+            val window = activity.window
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.let { c ->
+                    c.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                    c.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    )
+            }
+        }
+    }
+
+    /**
      * libmpv-android 不会自动加载 .so；必须先 load 再调官方初始化。
      * 官方 initializeLibMpv() 用 finally 无条件置 initialized=true，首次失败后无法重试，
      * 所以这里先自行 loadLibrary，拿到真实错误再交给官方方法。
@@ -108,6 +141,7 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             log("INFO", "create: begin")
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            enterImmersiveFullscreen()
             if (player == null) {
                 ensureMpvNative()
                 // 对齐官方示例：默认 MediaCodecEmbed + MediaCodec，vo 初始为 null，
@@ -120,11 +154,16 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                     obj.put("type", event.javaClass.simpleName)
                     obj.put("raw", event.toString())
                     if (event is LibMpv.Event.PropertyChange) {
-                        val value = event.value.toPlainValue()
+                        // double 属性的观察值来自 MpvDouble(Float)，是未初始化内存的垃圾值；
+                        // 直接问内核拿真实值再落缓存，避免 time-pos/duration 污染 UI。
+                        val value = when (event.name) {
+                            "time-pos", "duration" -> nativeProperty(event.name) ?: 0.0
+                            else -> event.value.toPlainValue()
+                        }
                         props[event.name] = value
                         // 关键起播属性落盘：loadFile 成功但无画面时，靠这些判断卡在哪一步。
                         when (event.name) {
-                            "duration", "time-pos", "pause", "path", "video-params", "track-list" ->
+                            "duration", "time-pos", "pause", "path" ->
                                 log("INFO", "prop ${event.name}=$value")
                         }
                     }
@@ -298,16 +337,58 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** 一次性读取播放状态：从 mpv 属性观察缓存中取值。 */
+    /**
+     * 直接从 mpv 内核读属性值（反射 getNativePlayer）。
+     *
+     * 不能再用 props 缓存：libmpv AAR 把 double 属性观察事件存成 MpvDouble(Float)，
+     * 32 位浮点读 double 会得到未初始化内存的垃圾值（实测 time-pos 出现
+     * 4.05E29、-1.5E14、89128.96，duration 出现 1.09E-5），前端据此显示
+     * 「123288:44:48」。官方 PlayerUtils 用 nativePlayer.getPropertyDouble /
+     * getPropertyInt("time-pos/full")，这里用反射走同一条 JNI 路径。
+     */
+    private fun nativeProperty(key: String): Any? {
+        val p = player ?: return null
+        return try {
+            // Kotlin internal getter 在字节码里是 public getNativePlayer()；
+            // 某些 R8 混淆版本会改名，逐个尝试。
+            var jni: Any? = null
+            for (name in listOf("getNativePlayer")) {
+                jni = try {
+                    MpvPlayer::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(p)
+                } catch (_: Throwable) { null }
+                if (jni != null) break
+            }
+            jni ?: return null
+            val cls = jni.javaClass
+            when {
+                key == "time-pos" || key == "duration" -> {
+                    val v = cls.getMethod("getPropertyDouble", String::class.java)
+                        .invoke(jni, key) as? Double
+                    // 过滤未初始化内存产生的非法值；负数 / 超大值一律视为无进度。
+                    if (v == null || v.isNaN() || v.isInfinite() || v < 0.0 || v > 1.0e9) null else v
+                }
+                key == "pause" || key == "eof-reached" ->
+                    cls.getMethod("getPropertyBoolean", String::class.java)
+                        .invoke(jni, key) as? Boolean
+                else -> cls.getMethod("getPropertyString", String::class.java)
+                    .invoke(jni, key) as? String
+            }
+        } catch (e: Throwable) {
+            log("WARN", "nativeProperty($key) 失败: ${e.javaClass.simpleName}: ${e.message}")
+            null
+        }
+    }
+
+    /** 一次性读取播放状态：直接问 mpv 内核，不用被污染的观察缓存。 */
     @Command
     fun getState(invoke: Invoke) {
         try {
             val obj = JSObject()
-            obj.put("timePos", props["time-pos"] as? Double ?: 0.0)
-            obj.put("duration", props["duration"] as? Double ?: 0.0)
-            obj.put("paused", props["pause"] as? Boolean ?: false)
-            obj.put("eofReached", props["eof-reached"] as? Boolean ?: false)
-            obj.put("path", props["path"] as? String ?: "")
+            obj.put("timePos", nativeProperty("time-pos") as? Double ?: 0.0)
+            obj.put("duration", nativeProperty("duration") as? Double ?: 0.0)
+            obj.put("paused", nativeProperty("pause") as? Boolean ?: false)
+            obj.put("eofReached", nativeProperty("eof-reached") as? Boolean ?: false)
+            obj.put("path", nativeProperty("path") as? String ?: "")
             invoke.resolve(obj)
         } catch (e: Throwable) {
             invoke.reject(e.message)
@@ -319,7 +400,7 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(PropertyArgs::class.java)
         try {
             val obj = JSObject()
-            val value = props[args.key]
+            val value = nativeProperty(args.key)
             obj.put("value", value?.toString() ?: "")
             invoke.resolve(obj)
         } catch (e: Throwable) {
