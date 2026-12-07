@@ -10,6 +10,8 @@ export interface SiteConfig {
   siteType?: number;
   ext?: string;
   indexs?: boolean;
+  click?: string;
+  playUrl?: string;
 }
 
 export interface Vod {
@@ -73,6 +75,33 @@ export interface AppState {
   settings?: AppSettings;
   netdisks?: NetdiskAccount[];
   spiderUrl?: string;
+  /** 订阅 parses[]：VIP / 网页解析接口 */
+  parses?: ParseConfig[];
+  /** 订阅 flags[]：需要解析的 VIP 线路 */
+  flags?: string[];
+}
+
+export interface ParseConfig {
+  name: string;
+  url: string;
+  ext?: string;
+  type?: number;
+}
+
+/** Rust 解析链返回的直链与请求头。 */
+export interface ParseResolution {
+  url: string;
+  headers: Record<string, string>;
+  via: string;
+}
+
+/** 按订阅 parses[] 执行 VIP / 网页解析。 */
+export async function resolveParse(
+  target: string,
+  headers: Record<string, string>,
+  click: string,
+): Promise<ParseResolution | null> {
+  return invoke<ParseResolution | null>('resolve_parse', { target, headers, click });
 }
 
 export interface NetdiskAccount {
