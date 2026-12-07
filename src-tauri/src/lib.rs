@@ -11,6 +11,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_mpv::init())
         .plugin(tauri_plugin_spider::init())
+        .plugin(tauri_plugin_sniff::init())
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("app data dir unavailable");
             services::app_log::init(&dir.join("logs"));
@@ -31,6 +32,7 @@ pub fn run() {
             commands::home_cache_age,
             commands::fetch_detail,
             commands::resolve_play,
+            commands::resolve_parse,
             commands::search_vods,
             commands::toggle_favorite,
             commands::record_history,
