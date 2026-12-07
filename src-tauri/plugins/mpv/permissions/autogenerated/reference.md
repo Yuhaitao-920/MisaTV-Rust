@@ -11,6 +11,7 @@
 - `allow-seek`
 - `allow-set-rate`
 - `allow-set-volume`
+- `allow-set-orientation`
 - `allow-destroy`
 - `allow-get-state`
 - `allow-get-property`
@@ -311,6 +312,32 @@ Enables the select_track command without any pre-configured scope.
 <td>
 
 Denies the select_track command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mpv:allow-set-orientation`
+
+</td>
+<td>
+
+Enables the set_orientation command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mpv:deny-set-orientation`
+
+</td>
+<td>
+
+Denies the set_orientation command without any pre-configured scope.
 
 </td>
 </tr>

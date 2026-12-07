@@ -8,6 +8,7 @@ import {
   fetchDetail,
   fetchHome,
   fetchHomeCached,
+  fetchLiveSubscription,
   homeCacheAge,
   importBackup,
   importLive,
@@ -622,7 +623,7 @@ function renderSecondary(host: HTMLElement, state: SecondaryState) {
       host.innerHTML = renderLivePlayer(state.ctx);
       bindLivePlayer(host, state.ctx, {
         onBack: back,
-        onPlay: (title, url) => { void enterPlayer(title, url); },
+        onPlay: (title, url) => { void playLiveChannel(title, url); },
       });
       break;
   }
@@ -1072,6 +1073,54 @@ async function doEnterPlayer(title: string, url: string, allowLogin = true) {
   if (overlay !== 'player') pushHistory();
   overlay = 'player';
   void renderTab();
+}
+
+/** 远程 .m3u/.txt 是聚合频道列表，不能整份丢给 mpv（会逐条 loadFile 全失败）。
+ *  对齐上游 live_service：先抓取解析成频道，弹窗让用户选具体流。 */
+async function playLiveChannel(title: string, url: string) {
+  const lower = url.trim().toLowerCase().split('?')[0];
+  const isList = (lower.endsWith('.m3u') || lower.endsWith('.txt')) && !lower.endsWith('.m3u8');
+  if (!isList) {
+    await enterPlayer(title, url);
+    return;
+  }
+  try {
+    const channels = await fetchLiveSubscription(url);
+    if (channels.length) {
+      showLiveChannelPicker(title, channels);
+      return;
+    }
+    showToast('这份直播列表没有可用频道');
+  } catch (e) {
+    showToast(`读取直播列表失败：${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/** 展开后的频道选择弹窗：对齐上游 live_player_page 的频道列表。 */
+function showLiveChannelPicker(title: string, channels: Array<{ name: string; url: string; group?: string | null }>) {
+  const el = document.createElement('div');
+  el.className = 'overlay';
+  el.innerHTML = `<div class="dialog dialog--wide">
+    <h2>${escapeHtml(title)} <small>${channels.length} 个频道</small></h2>
+    <div class="sub-list" style="max-height:56vh;overflow:auto">${channels.map((c) => `
+      <button class="sub-list-row" data-live-ch="${escapeHtml(c.url)}" data-live-name="${escapeHtml(c.name)}">
+        <span class="sub-list-row__icon">${icons.live}</span>
+        <span class="sub-list-row__body"><span class="sub-list-row__title">${escapeHtml(c.name)}</span>
+        <span class="sub-list-row__sub">${escapeHtml(c.group ?? '直播')}</span></span>
+      </button>`).join('')}</div>
+    <div class="dialog__actions"><button class="btn-ghost" data-close>关闭</button></div>
+  </div>`;
+  document.body.appendChild(el);
+  el.querySelector('[data-close]')?.addEventListener('click', () => el.remove());
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  el.querySelectorAll<HTMLElement>('[data-live-ch]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const u = b.dataset.liveCh ?? '';
+      const name = b.dataset.liveName ?? '';
+      el.remove();
+      void enterPlayer(name, u);
+    }),
+  );
 }
 
 function openPlayer(title: string, url = '') {

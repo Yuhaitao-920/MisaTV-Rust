@@ -3,7 +3,7 @@
  * 顶部「追片」标题与历史/收藏分段控件同排；历史页内嵌时不再重复大标题。
  */
 import { icons } from '../components/icons';
-import { clearHistory, type AppState } from '../api';
+import { clearHistory, relayImageUrl, type AppState } from '../api';
 import { escapeHtml } from './home';
 import { store } from '../store';
 
@@ -98,7 +98,7 @@ function renderRows(items: Row[]): string {
       (item) => `
         <div class="lib-row" data-id="${escapeHtml(item.id)}" data-source="${escapeHtml(item.source)}" data-search="${escapeHtml((item.title + ' ' + item.source + ' ' + item.sub).toLowerCase())}">
           <button class="lib-row__open" data-open="${escapeHtml(item.id)}" data-title="${escapeHtml(item.title)}">
-            ${item.cover ? `<img class="lib-row__thumb" src="${escapeHtml(item.cover)}" alt="">` : `<div class="lib-row__thumb lib-row__thumb--ph">${escapeHtml(item.title.slice(0, 1) || '?')}</div>`}
+            ${relayImageUrl(item.cover) ? `<img class="lib-row__thumb" src="${escapeHtml(relayImageUrl(item.cover))}" alt="" onerror="this.style.visibility='hidden'">` : `<div class="lib-row__thumb lib-row__thumb--ph">${escapeHtml(item.title.slice(0, 1) || '?')}</div>`}
             <span class="lib-row__body">
               <span class="lib-row__title">${escapeHtml(item.title)}</span>
               <span class="lib-row__sub">${item.source ? escapeHtml(item.source) + ' · ' : ''}${escapeHtml(item.sub)}</span>

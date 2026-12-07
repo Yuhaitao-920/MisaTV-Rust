@@ -41,6 +41,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::seek,
             commands::set_rate,
             commands::set_volume,
+            commands::set_orientation,
             commands::destroy,
             commands::get_state,
             commands::get_property,

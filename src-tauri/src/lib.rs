@@ -19,6 +19,9 @@ pub fn run() {
             app.manage(state::StateStore::load(dir.join("state.json")));
             app.manage(services::sync::SyncState::default());
             services::relay::start();
+            // 封面图床普遍校验 Referer/UA，WebView 直接 <img src> 全是破图；
+            // 本机代理（与 /chunk 共用端口）带桌面 UA 抓图并落盘缓存（对齐上游 LocalRelay /img）。
+            services::chunk_proxy::set_img_cache_dir(dir.join("img-cache"));
             // 壳的 /chunk 响应带重复 Content-Length，mpv demuxer 会判 ErrorUnknownFormat；
             // 本机流式代理规范化响应头后交给 mpv（对齐上游 LocalRelay）。
             services::chunk_proxy::start();
@@ -45,6 +48,7 @@ pub fn run() {
             commands::export_backup,
             commands::import_backup,
             commands::import_live,
+            commands::fetch_live_subscription,
             commands::netdisk_qr,
             commands::netdisk_poll,
             commands::netdisk_providers,

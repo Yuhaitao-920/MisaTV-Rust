@@ -13,6 +13,7 @@ permissions = [
   "allow-seek",
   "allow-set-rate",
   "allow-set-volume",
+  "allow-set-orientation",
   "allow-destroy",
   "allow-get-state",
   "allow-get-property",

@@ -7,10 +7,20 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 /// 代理监听端口。resolve_play 会把壳的 /chunk 地址改写成这里的 /raw?url=...
 pub const PROXY_PORT: u16 = 19977;
+
+/// 封面图缓存目录，由 setup 时注入；/img 路由共用本代理端口。
+static IMG_CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// 注入封面图缓存目录（在 chunk_proxy::start 之前调用）。
+pub fn set_img_cache_dir(dir: PathBuf) {
+    let _ = IMG_CACHE_DIR.set(dir);
+}
 
 /// 把壳的本机 /chunk 地址包成净化代理地址。
 pub fn proxy_url(url: &str) -> String {
@@ -61,7 +71,7 @@ fn handle_client(mut client: TcpStream) {
         }
     }
 
-    // 只代理 /raw?url=<encoded>；其它路径直接 404，避免被当成通用代理。
+    // 只代理 /raw?url=<encoded> 与 /img?u=<encoded>&ref=<referer>；其它路径 404。
     let uri = match url::Url::parse(&format!("http://proxy.local{target}")) {
         Ok(u) => u,
         Err(_) => {
@@ -71,6 +81,24 @@ fn handle_client(mut client: TcpStream) {
             return;
         }
     };
+    if uri.path() == "/img" {
+        let (resp_head, body) = if let Some(dir) = IMG_CACHE_DIR.get() {
+            super::image_proxy::fetch_image(
+                uri.query_pairs().find(|(k, _)| k == "u").map(|(_, v)| v.into_owned()).unwrap_or_default().as_str(),
+                uri.query_pairs().find(|(k, _)| k == "ref").map(|(_, v)| v.into_owned()).unwrap_or_default().as_str(),
+                dir,
+            )
+        } else {
+            (
+                "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string(),
+                Vec::new(),
+            )
+        };
+        let _ = client.write_all(resp_head.as_bytes());
+        let _ = client.write_all(&body);
+        let _ = client.flush();
+        return;
+    }
     if uri.path() != "/raw" {
         let _ = client.write_all(
             b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",

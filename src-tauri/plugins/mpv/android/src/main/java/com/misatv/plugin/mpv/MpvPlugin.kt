@@ -72,6 +72,11 @@ class SubtitleArgs {
     var lang: String? = null
 }
 
+@InvokeArg
+class OrientationArgs {
+    var portrait: Boolean = false
+}
+
 @TauriPlugin
 class MpvPlugin(private val activity: Activity) : Plugin(activity) {
 
@@ -310,6 +315,43 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } catch (e: Throwable) {
             log("ERROR", "setVolume failed: ${e.message}")
+            invoke.reject(e.message)
+        }
+    }
+
+    /**
+     * 切换横竖屏：对齐上游 player_page.dart 的 _applyAndroidOrientation。
+     * 竖屏时恢复系统栏、退出沉浸；横屏时重新进入沉浸全屏。
+     */
+    @Command
+    fun set_orientation(invoke: Invoke) {
+        val args = invoke.parseArgs(OrientationArgs::class.java)
+        try {
+            activity.requestedOrientation = if (args.portrait) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+            activity.runOnUiThread {
+                if (args.portrait) {
+                    // 竖屏：显示系统栏，避免返回/导航键无法操作。
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        activity.window.insetsController?.show(
+                            WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        activity.window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+                    }
+                    // 竖屏仍在播放：WebView 背景保持透明，否则会把 mpv Surface 盖住。
+                } else {
+                    enterImmersiveFullscreen()
+                }
+            }
+            log("INFO", "set_orientation: portrait=${args.portrait}")
+            invoke.resolve()
+        } catch (e: Throwable) {
+            log("ERROR", "set_orientation failed: ${e.message}")
             invoke.reject(e.message)
         }
     }

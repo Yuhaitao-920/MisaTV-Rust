@@ -59,7 +59,7 @@ export function renderPlayer(ctx: PlayerContext): string {
       </div>
 
       <div class="player-controls" id="player-controls">
-        <div class="player-progress-row">
+        <div class="player-progress-row" id="player-progress-row">
           <span class="player-time" id="player-time">0:00</span>
           <div class="player-progress" id="player-progress">
             <div class="player-progress__buffer" id="player-progress-buffer"></div>
@@ -379,13 +379,20 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     catch { toast('截图失败'); }
   });
 
-  // 全屏
+  // 横竖屏切换：对齐上游 player_page.dart 的 _applyAndroidOrientation。
+  // 此前用 Web requestFullscreen()，Tauri Android WebView 不支持，按了没反应。
+  // 进入播放器已强制横屏沉浸，故按钮语义改为「横屏 ⇄ 竖屏」，由原生切换 Activity 方向。
   const fsBtn = root.querySelector<HTMLButtonElement>('#btn-fullscreen')!;
+  let portrait = false;
   fsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!document.fullscreenElement) page.requestFullscreen?.().catch(() => {});
-    else document.exitFullscreen?.().catch(() => {});
-    danmaku.resize();
+    portrait = !portrait;
+    fsBtn.title = portrait ? '横屏全屏' : '竖屏全屏';
+    const label = fsBtn.querySelector('.player-text-btn__label');
+    if (label) label.textContent = portrait ? '横屏' : '竖屏';
+    void mpv.setOrientation(portrait).catch(() => {});
+    // 方向切换后画布尺寸变化，延迟重算弹幕/进度，避免坐标错位。
+    window.setTimeout(() => danmaku.resize(), 300);
   });
 
   // 进度条拖拽
@@ -457,11 +464,26 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   });
   surface.addEventListener('dblclick', () => void togglePlay());
 
+  // 直播识别：HLS 地址或超长 duration（上游 _detectLive 用 24h 哨兵），
+  // 直播无进度轴，隐藏进度条并显示「直播中」，避免拖动 seek 报错。
+  const progressRow = root.querySelector<HTMLElement>('#player-progress-row')!;
+  const looksLive = /\.m3u8(\?|$)/i.test(ctx.url) || /\/(live|live_|iptv)\//i.test(ctx.url);
+  const setLiveUI = (live: boolean) => {
+    if (live) {
+      progressRow.style.display = 'none';
+      timeEl.textContent = '直播中';
+      totalEl.textContent = '';
+    }
+  };
+  if (looksLive) setLiveUI(true);
+
   // 进度轮询 + 进度记忆 + 自动连播 + 弹幕演示
   const tick = async () => {
     try {
       const st = await mpv.getState();
       duration = st.duration || 0;
+      if (duration > 86400) setLiveUI(true); // 上游：未知时长直播接近 Duration 上限
+      if (progressRow.style.display === 'none') return; // 直播不更新进度轴
       if (st.timePos > 0) lastPos = st.timePos;
       if (playing) {
         playing = !st.paused;

@@ -4,7 +4,7 @@
  * 本项目不内置任何影视源，数据全部来自使用者订阅。
  */
 import { icons } from '../components/icons';
-import type { Vod, VodCategory, VodList } from '../api';
+import { relayImageUrl, type Vod, type VodCategory, type VodList } from '../api';
 
 export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -27,7 +27,7 @@ function renderHero(items: Vod[]): string {
           .map(
             (v, i) => `
             <button class="im-hero__card ${i === 0 ? 'is-focused' : ''}" data-id="${escapeHtml(v.id)}" data-title="${escapeHtml(v.name)}">
-              <img src="${escapeHtml(v.cover ?? '')}" alt="">
+              <img src="${escapeHtml(relayImageUrl(v.cover))}" alt="" onerror="this.style.visibility='hidden'">
               <div class="im-hero__shade"></div>
               <div class="im-hero__meta">
                 <div class="im-hero__title">${escapeHtml(v.name)}</div>
@@ -53,7 +53,7 @@ function renderShelf(title: string, items: Vod[], shelfIndex: number): string {
             (v, i) => `
             <button class="im-card ${shelfIndex === 0 && i === 0 ? 'is-focused' : ''}" data-id="${escapeHtml(v.id)}" data-title="${escapeHtml(v.name)}">
               <div class="im-card__cover">
-                ${v.cover ? `<img loading="lazy" src="${escapeHtml(v.cover)}" alt="">` : ''}
+                ${relayImageUrl(v.cover) ? `<img loading="lazy" src="${escapeHtml(relayImageUrl(v.cover))}" alt="" onerror="this.style.visibility='hidden'">` : ''}
                 ${v.remarks ? `<span class="im-card__badge">${escapeHtml(v.remarks)}</span>` : ''}
               </div>
               <div class="im-card__title">${escapeHtml(v.name)}</div>

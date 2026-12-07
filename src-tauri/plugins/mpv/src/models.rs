@@ -30,6 +30,12 @@ pub struct SetVolumeRequest {
     pub volume: f64,
 }
 
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrientationRequest {
+    pub portrait: bool,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SetPropertyRequest {

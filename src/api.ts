@@ -435,6 +435,11 @@ export async function importLive(text: string): Promise<number> {
   return invoke<number>('import_live', { text });
 }
 
+/** 抓取远程直播订阅（.m3u/.txt 聚合列表）并解析成频道，对齐上游 live_service.fetch。 */
+export async function fetchLiveSubscription(url: string): Promise<LiveChannel[]> {
+  return invoke<LiveChannel[]>('fetch_live_subscription', { url });
+}
+
 export async function toggleFavorite(vod: Vod): Promise<boolean> {
   return invoke<boolean>('toggle_favorite', { vod });
 }
@@ -493,6 +498,8 @@ export interface MpvHandle {
   seek(seconds: number): Promise<void>;
   setRate(rate: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
+  /** 切换横竖屏：对齐上游 _applyAndroidOrientation。portrait=true 为竖屏。 */
+  setOrientation(portrait: boolean): Promise<void>;
   destroy(): Promise<void>;
   getState(): Promise<PlaybackState>;
   getProperty(key: string): Promise<string>;
@@ -519,6 +526,7 @@ export const mpv: MpvHandle = {
   seek: (seconds) => invoke('plugin:mpv|seek', { payload: { seconds } }),
   setRate: (rate) => invoke('plugin:mpv|set_rate', { payload: { rate } }),
   setVolume: (volume) => invoke('plugin:mpv|set_volume', { payload: { volume } }),
+  setOrientation: (portrait) => invoke('plugin:mpv|set_orientation', { payload: { portrait } }),
   destroy: () => invoke('plugin:mpv|destroy', mpvEmpty),
   getState: () => invoke<PlaybackState>('plugin:mpv|get_state', mpvEmpty),
   getProperty: (key) =>
@@ -644,6 +652,36 @@ const DRIVE_LOGINS: Record<string, DriveLoginConfig> = {
     isolate: false, loginSelectors: [], hideSelectors: [], extraCss: '', useLocalStorageToken: true,
   },
 };
+
+/**
+ * 封面图走本机 /img 中继，对齐上游 relayImageUrl：
+ * 图床校验 Referer/UA，WebView 直接 <img src> 会全是破图。
+ * 支持 TVBox 常见的 `url@Referer=xxx@User-Agent=xxx` 写法。
+ */
+export function relayImageUrl(raw: string | null | undefined): string {
+  let url = (raw ?? '').trim();
+  if (!url) return '';
+  let referer = '';
+  const parts = url.split('@');
+  if (parts.length > 1) {
+    url = parts[0].trim();
+    for (const p of parts.slice(1)) {
+      if (/^Referer=/i.test(p)) referer = p.slice(p.indexOf('=') + 1).trim();
+    }
+  }
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    // 相对路径无法在 WebView 解析成有效地址，直接放弃（调用方会显示文字占位）。
+    return '';
+  }
+  if (!referer) {
+    if (/doubanio\.com|douban\.com/i.test(url)) referer = 'https://movie.douban.com/';
+    else if (/themoviedb\.org|tmdb\.org/i.test(url)) referer = 'https://www.themoviedb.org/';
+  }
+  const enc = (s: string) => encodeURIComponent(s);
+  let out = `http://127.0.0.1:19977/img?u=${enc(url)}`;
+  if (referer) out += `&ref=${enc(referer)}`;
+  return out;
+}
 
 /** 从线路名/错误消息识别需要登录的网盘，对齐上游 drive_line_hint.dart。 */
 export function driveHint(text: string): string | null {

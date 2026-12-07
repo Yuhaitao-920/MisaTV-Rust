@@ -1,5 +1,5 @@
 import { icons } from '../components/icons';
-import type { Vod } from '../api';
+import { relayImageUrl, type Vod } from '../api';
 
 export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -39,7 +39,7 @@ export function parseEpisodes(vod: Vod | null): Episode[] {
 export function renderDetail(title: string, vod: Vod | null): string {
   const lines = parseLines(vod);
   const episodes = lines[0]?.episodes ?? [];
-  const cover = vod?.cover ?? '';
+  const cover = relayImageUrl(vod?.cover);
   const tags = [vod?.year, vod?.area, vod?.typeName].filter(Boolean) as string[];
   return `
     <div class="page" id="page-detail">
@@ -55,7 +55,7 @@ export function renderDetail(title: string, vod: Vod | null): string {
           </span>
         </div>
         <div class="detail-hero__inner">
-          ${cover ? `<img class="detail-hero__poster" src="${escapeHtml(cover)}" alt="">` : '<div class="detail-hero__poster"></div>'}
+          ${cover ? `<div class="detail-hero__poster detail-hero__poster--ph">${escapeHtml(title.slice(0, 1))}</div><img class="detail-hero__poster detail-hero__poster--img" data-open-cover src="${escapeHtml(cover)}" alt="查看海报大图" onerror="this.style.display='none'">` : '<div class="detail-hero__poster detail-hero__poster--ph"></div>'}
           <div style="flex:1;min-width:0">
             <div class="detail-hero__title">${escapeHtml(title)}</div>
             <div class="detail-tags">
@@ -169,6 +169,11 @@ export function bindDetail(
   root.querySelector<HTMLButtonElement>('[data-detail-back]')?.addEventListener('click', onBack);
   root.querySelectorAll<HTMLButtonElement>('[data-fav]').forEach((b) => b.addEventListener('click', onFavorite));
 
+  /** 点击海报看大图：对齐上游 detail_page.dart 的 _openCover（InteractiveViewer + 点击关闭）。 */
+  root.querySelector<HTMLImageElement>('[data-open-cover]')?.addEventListener('click', () => {
+    openCoverViewer(relayImageUrl(vod?.cover));
+  });
+
   /** 全部选集弹层：对齐上游 _EpisodeGrid，按 30 集分段 + 线路切换。 */
   const openAllEpisodes = () => {
     const el = document.createElement('div');
@@ -225,4 +230,59 @@ export function bindDetail(
     });
   });
   bindEpisodes();
+}
+
+/**
+ * 海报大图查看器：对齐上游 detail_page.dart 的 _openCover。
+ * 透明遮罩 + contain 大图 + InteractiveViewer(maxScale:4) 缩放 + 点击关闭。
+ * Web 端用 CSS transform 实现双指/滚轮缩放与拖动，双击在 1× / 2.5× 间切换。
+ */
+function openCoverViewer(url: string) {
+  if (!url) return;
+  const el = document.createElement('div');
+  el.className = 'cover-viewer';
+  el.innerHTML = `
+    <button class="cover-viewer__close" title="关闭">✕</button>
+    <img class="cover-viewer__img" src="${escapeHtml(url)}" alt="海报大图">
+    <span class="cover-viewer__hint">双指或滚轮缩放 · 拖动查看 · 点击空白关闭</span>`;
+  document.body.appendChild(el);
+
+  const img = el.querySelector<HTMLImageElement>('.cover-viewer__img')!;
+  const close = () => el.remove();
+  el.querySelector('.cover-viewer__close')?.addEventListener('click', close);
+  img.addEventListener('error', close);
+
+  let scale = 1;
+  let tx = 0;
+  let ty = 0;
+  const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; };
+
+  let dragging = false;
+  let sx = 0;
+  let sy = 0;
+  img.addEventListener('pointerdown', (e) => {
+    dragging = true; sx = e.clientX - tx; sy = e.clientY - ty;
+    img.setPointerCapture(e.pointerId);
+  });
+  img.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    tx = e.clientX - sx; ty = e.clientY - sy; apply();
+  });
+  img.addEventListener('pointerup', () => { dragging = false; });
+
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    scale = Math.min(4, Math.max(1, scale + (e.deltaY < 0 ? 0.25 : -0.25)));
+    if (scale === 1) { tx = 0; ty = 0; }
+    apply();
+  }, { passive: false });
+
+  img.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    scale = scale > 1 ? 1 : 2.5;
+    if (scale === 1) { tx = 0; ty = 0; }
+    apply();
+  });
+
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
 }

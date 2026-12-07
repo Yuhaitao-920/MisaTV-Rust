@@ -1,9 +1,9 @@
 use tauri::{AppHandle, command, Runtime};
 
 use crate::{
-    EmptyRequest, GetPropertyRequest, LoadFileRequest, PlaybackState, Result, SeekRequest,
-    SetPropertyRequest, SetRateRequest, SetVolumeRequest, ScreenshotResult, SubtitleRequest,
-    TracksResult, PropertyResult, MpvExt,
+    EmptyRequest, GetPropertyRequest, LoadFileRequest, OrientationRequest, PlaybackState, Result,
+    SeekRequest, SetPropertyRequest, SetRateRequest, SetVolumeRequest, ScreenshotResult,
+    SubtitleRequest, TracksResult, PropertyResult, MpvExt,
 };
 
 #[command]
@@ -44,6 +44,11 @@ pub(crate) fn set_volume<R: Runtime>(app: AppHandle<R>, payload: SetVolumeReques
 #[command]
 pub(crate) fn destroy<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<()> {
     app.mpv().destroy(payload.unwrap_or_default())
+}
+
+#[command]
+pub(crate) fn set_orientation<R: Runtime>(app: AppHandle<R>, payload: OrientationRequest) -> Result<()> {
+    app.mpv().set_orientation(payload)
 }
 
 #[command]

@@ -837,6 +837,12 @@ pub fn epg_parse(xml: String, channel: Option<String>) -> Result<Vec<services::e
     services::epg::parse_xmltv(&xml, channel.as_deref())
 }
 
+/// 抓取远程直播订阅并解析成频道列表（对齐上游 live_service.fetch）。
+#[tauri::command]
+pub async fn fetch_live_subscription(url: String) -> Result<Vec<crate::models::LiveChannel>, String> {
+    services::live::fetch_subscription(&url).await
+}
+
 #[tauri::command]
 pub fn sync_create(
     state: State<'_, services::sync::SyncState>,

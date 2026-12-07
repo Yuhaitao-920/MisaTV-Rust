@@ -208,23 +208,27 @@ input { outline: none; }
   background: linear-gradient(145deg, #263022, #151a13);
   overflow: hidden;
 }
-.poster__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poster__cover .poster__img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block; z-index: 1;
+}
 .poster__placeholder {
+  position: absolute; inset: 0;
   width: 100%; height: 100%; display: grid; place-items: center;
   font-size: 34px; font-weight: 800; color: rgba(255,255,255,.75);
   background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 32%, transparent), color-mix(in srgb, var(--accent) 12%, transparent));
 }
 .poster__shade {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: linear-gradient(to bottom, transparent 55%, rgba(0,0,0,.6));
 }
 .poster__year {
-  position: absolute; left: 8px; top: 8px;
+  position: absolute; left: 8px; top: 8px; z-index: 3;
   padding: 3px 7px; border-radius: 8px;
   background: rgba(0,0,0,.55); color: #fff; font-size: 10px; font-weight: 700;
 }
 .poster__badge {
-  position: absolute; left: 9px; right: 9px; bottom: 9px;
+  position: absolute; left: 9px; right: 9px; bottom: 9px; z-index: 3;
   color: #fff; font-size: 11px; font-weight: 600; line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   text-shadow: 0 2px 8px rgba(0,0,0,.7);
@@ -328,9 +332,41 @@ input { outline: none; }
 .cast__name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .detail-hero__inner { position: relative; display: flex; gap: 14px; }
 .detail-hero__poster {
-  width: 104px; aspect-ratio: 2/3; border-radius: 14px;
+  width: clamp(96px, 30vw, 132px); aspect-ratio: 2/3; border-radius: 20px;
   object-fit: cover; flex: 0 0 auto;
   box-shadow: 0 8px 28px rgba(0,0,0,.4);
+}
+.detail-hero__poster--ph {
+  position: relative; display: grid; place-items: center;
+  font-size: 40px; font-weight: 800; color: rgba(255,255,255,.6);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
+}
+.detail-hero__poster--img {
+  position: absolute; left: 0; top: 0; cursor: zoom-in; z-index: 1;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.detail-hero__poster--img:hover { transform: scale(1.02); box-shadow: 0 12px 34px rgba(0,0,0,.55); }
+
+/* 海报大图查看器：对齐上游 _openCover（透明遮罩 + contain + 缩放 + 点击关闭）。 */
+.cover-viewer {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.92); padding: 24px;
+}
+.cover-viewer__img {
+  max-width: 100%; max-height: 88vh; object-fit: contain;
+  border-radius: 16px; touch-action: none; cursor: grab; user-select: none;
+  transform-origin: center center; transition: transform .12s ease-out;
+}
+.cover-viewer__img:active { cursor: grabbing; }
+.cover-viewer__close {
+  position: absolute; top: max(14px, var(--safe-top)); right: 14px; z-index: 2;
+  width: 40px; height: 40px; border-radius: 50%; border: 0;
+  background: rgba(255,255,255,.14); color: #fff; font-size: 18px; cursor: pointer;
+}
+.cover-viewer__hint {
+  position: absolute; bottom: max(16px, var(--safe-bottom)); left: 0; right: 0;
+  text-align: center; color: rgba(255,255,255,.6); font-size: 12px; pointer-events: none;
 }
 .detail-hero__title { font-family: var(--font-title); font-size: 22px; font-weight: 800; margin: 2px 0 8px; }
 .detail-tag { display: inline-block; padding: 3px 8px; border-radius: 8px; background: var(--card); font-size: 11px; margin-right: 6px; color: var(--text-dim); }
@@ -474,7 +510,8 @@ body:has(.player-page[data-ready="true"]) .page-host {
   /* 上游 _isMobile：底部只留刷新/音量 + 弹幕/跳过/详情/设置/倍速；顶栏只留返回/标题/播放列表。 */
   #btn-prev, #btn-play, #btn-next,
   #btn-pin, #btn-cast,
-  #btn-subtitle, #btn-track, #btn-aspect, #btn-fullscreen { display: none; }
+  #btn-subtitle, #btn-track, #btn-aspect { display: none; }
+  /* 全屏（横竖屏切换）在手机端保留，对齐上游 Android 的 _applyAndroidOrientation。 */
   .player-controls { padding-left: 10px; padding-right: 10px; }
   .player-top { padding-left: 8px; padding-right: 8px; gap: 6px; }
   .player-top__actions .icon-btn { width: 32px; height: 32px; }

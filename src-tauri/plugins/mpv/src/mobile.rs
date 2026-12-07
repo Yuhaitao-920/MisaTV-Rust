@@ -5,9 +5,9 @@ use tauri::{
 };
 
 use crate::{
-    EmptyRequest, GetPropertyRequest, LoadFileRequest, PlaybackState, PropertyResult, Result,
-    ScreenshotResult, SeekRequest, SetPropertyRequest, SetRateRequest, SetVolumeRequest,
-    SubtitleRequest, TracksResult,
+    EmptyRequest, GetPropertyRequest, LoadFileRequest, OrientationRequest, PlaybackState,
+    PropertyResult, Result, ScreenshotResult, SeekRequest, SetPropertyRequest, SetRateRequest,
+    SetVolumeRequest, SubtitleRequest, TracksResult,
 };
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
@@ -55,6 +55,10 @@ impl<R: Runtime> Mpv<R> {
 
     pub fn set_volume(&self, payload: SetVolumeRequest) -> Result<()> {
         self.0.run_mobile_plugin("setVolume", payload).map_err(Into::into)
+    }
+
+    pub fn set_orientation(&self, payload: OrientationRequest) -> Result<()> {
+        self.0.run_mobile_plugin("setOrientation", payload).map_err(Into::into)
     }
 
     pub fn destroy(&self, payload: EmptyRequest) -> Result<()> {

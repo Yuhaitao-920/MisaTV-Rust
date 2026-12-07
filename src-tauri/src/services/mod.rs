@@ -6,6 +6,7 @@ pub mod cms;
 pub mod epg;
 pub mod hhplayer;
 pub mod home_cache;
+pub mod image_proxy;
 pub mod live;
 pub mod media_server;
 pub mod netdisk;

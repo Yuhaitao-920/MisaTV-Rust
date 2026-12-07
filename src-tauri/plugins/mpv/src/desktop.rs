@@ -1,9 +1,9 @@
 use tauri::{plugin::PluginApi, AppHandle, Runtime};
 
 use crate::{
-    EmptyRequest, Error, GetPropertyRequest, LoadFileRequest, PlaybackState, PropertyResult,
-    Result, ScreenshotResult, SeekRequest, SetPropertyRequest, SetRateRequest, SetVolumeRequest,
-    SubtitleRequest, TracksResult,
+    EmptyRequest, Error, GetPropertyRequest, LoadFileRequest, OrientationRequest, PlaybackState,
+    PropertyResult, Result, ScreenshotResult, SeekRequest, SetPropertyRequest, SetRateRequest,
+    SetVolumeRequest, SubtitleRequest, TracksResult,
 };
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
@@ -24,6 +24,7 @@ impl<R: Runtime> Mpv<R> {
     pub fn seek(&self, _: SeekRequest) -> Result<()> { Err(Error::Unsupported) }
     pub fn set_rate(&self, _: SetRateRequest) -> Result<()> { Err(Error::Unsupported) }
     pub fn set_volume(&self, _: SetVolumeRequest) -> Result<()> { Err(Error::Unsupported) }
+    pub fn set_orientation(&self, _: OrientationRequest) -> Result<()> { Err(Error::Unsupported) }
     pub fn destroy(&self, _: EmptyRequest) -> Result<()> { Err(Error::Unsupported) }
     pub fn get_state(&self, _: EmptyRequest) -> Result<PlaybackState> { Err(Error::Unsupported) }
     pub fn get_property(&self, _: GetPropertyRequest) -> Result<PropertyResult> { Err(Error::Unsupported) }

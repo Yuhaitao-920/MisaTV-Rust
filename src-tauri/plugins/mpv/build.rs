@@ -6,6 +6,7 @@ const COMMANDS: &[&str] = &[
     "seek",
     "set_rate",
     "set_volume",
+    "set_orientation",
     "destroy",
     "get_state",
     "get_property",

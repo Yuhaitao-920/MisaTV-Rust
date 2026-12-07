@@ -1,6 +1,6 @@
 import { icons } from '../components/icons';
 import { searchVods, type Vod } from '../api';
-import { escapeHtml } from './home';
+import { coverHtml, escapeHtml } from './home';
 
 /** 搜索页渲染：对齐上游 search_page.dart（26px 大标题、搜索框、最近搜索 chip、空态引导）。 */
 export function renderSearch(history: string[] = [], siteCount = 0): string {
@@ -47,7 +47,7 @@ function resultCard(v: Vod): string {
   return `
     <button class="poster" data-id="${escapeHtml(v.id)}" data-title="${escapeHtml(v.name)}" style="text-align:left">
       <div class="poster__cover">
-        ${v.cover ? `<img src="${escapeHtml(v.cover)}" alt="" loading="lazy">` : '<div class="poster__cover"></div>'}
+        ${coverHtml(v.cover, v.name)}
         <span class="poster__badge">${escapeHtml(v.source ?? (v.remarks || '源'))}</span>
       </div>
       <div class="poster__title">${escapeHtml(v.name)}</div>

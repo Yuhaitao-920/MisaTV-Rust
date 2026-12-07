@@ -1,8 +1,18 @@
 import { icons } from '../components/icons';
+import { relayImageUrl } from '../api';
 import type { Vod, VodCategory } from '../api';
 
 export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+/** 海报 HTML：走 /img 中继；加载失败时隐藏破图，露出底层首字占位（对齐上游 errorBuilder）。 */
+export function coverHtml(cover: string | null | undefined, title: string, lazy = true): string {
+  const ph = `<div class="poster__placeholder">${escapeHtml((title || '?').slice(0, 1))}</div>`;
+  const src = relayImageUrl(cover);
+  if (!src) return ph;
+  const lazyAttr = lazy ? ' loading="lazy"' : '';
+  return `${ph}<img class="poster__img"${lazyAttr} src="${escapeHtml(src)}" alt="" onerror="this.style.display='none'">`;
 }
 
 /** 上游 movie_quotes.dart 的离线兜底台词；点标题即可搜索片名。 */
@@ -157,7 +167,7 @@ export function renderHome(
                    (m) => `
                     <button class="poster" data-id="${escapeHtml(m.id)}" data-title="${escapeHtml(m.name)}">
                       <div class="poster__cover">
-                        ${m.cover ? `<img loading="lazy" src="${escapeHtml(m.cover)}" alt="">` : `<div class="poster__placeholder">${escapeHtml(m.name.slice(0, 1) || '?')}</div>`}
+                        ${coverHtml(m.cover, m.name)}
                         <span class="poster__shade"></span>
                         ${m.year ? `<span class="poster__year">${escapeHtml(m.year)}</span>` : ''}
                         ${m.remarks ? `<span class="poster__badge">${escapeHtml(m.remarks)}</span>` : ''}
