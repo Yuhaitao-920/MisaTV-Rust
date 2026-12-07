@@ -607,11 +607,21 @@ export async function promptDriveLogin(provider: string, message = ''): Promise<
   if (provider === 'bili') return true;
   const config = DRIVE_LOGINS[provider];
   if (!config) return false;
-  const result = await invoke<{ ok: boolean; cookie: string; nickname: string; error: string }>(
-    'plugin:sniff|drive_login',
-    { args: config },
-  );
-  if (!result?.ok || !result.cookie) return false;
+  let result: { ok: boolean; cookie: string; nickname: string; error: string } | undefined;
+  try {
+    result = await invoke<{ ok: boolean; cookie: string; nickname: string; error: string }>(
+      'plugin:sniff|drive_login',
+      { args: config },
+    );
+  } catch (e) {
+    // 权限被拒 / 插件未注册时不能让播放链路静默中断。
+    console.error('[drive-login] 调用失败', e);
+    return false;
+  }
+  if (!result?.ok || !result.cookie) {
+    console.warn('[drive-login] 未取得登录态', result?.error || '无 Cookie');
+    return false;
+  }
   await saveNetdisk({
     provider,
     cookie: result.cookie,

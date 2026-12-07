@@ -76,15 +76,15 @@ export function renderPlayer(ctx: PlayerContext): string {
             <button class="icon-btn" id="btn-volume-toggle" title="音量">${icons.volume}</button>
           </div>
           <div class="player-row__right">
-            <button class="icon-btn player-text-btn" id="btn-danmaku">${settings.danmakuEnabled ? '弹幕' : '弹幕'}</button>
-            <button class="icon-btn player-text-btn" id="btn-subtitle" title="字幕 / 轨道">字幕</button>
-            <button class="icon-btn player-text-btn" id="btn-skip">跳过</button>
-            <button class="icon-btn player-text-btn" id="btn-detail">详情</button>
-            <button class="icon-btn" id="btn-track" title="轨道选择">${icons.subtitle}</button>
-            <button class="icon-btn" id="btn-aspect" title="画面比例">${icons.tune}</button>
-            <button class="icon-btn" id="btn-settings" title="播放设置">${icons.tune}</button>
-            <button class="icon-btn" id="btn-rate" title="倍速">${settings.defaultRate.toFixed(2).replace(/0$/, '')}×</button>
-            <button class="icon-btn" id="btn-fullscreen" title="全屏">${icons.fullscreen}</button>
+            <button class="icon-btn player-text-btn" id="btn-danmaku" title="弹幕">${icons.danmaku}<span class="player-text-btn__label">弹幕</span></button>
+            <button class="icon-btn player-text-btn" id="btn-subtitle" title="字幕 / 轨道">${icons.subtitle}<span class="player-text-btn__label">字幕</span></button>
+            <button class="icon-btn player-text-btn" id="btn-skip" title="跳过片头尾">${icons.next}<span class="player-text-btn__label">跳过</span></button>
+            <button class="icon-btn player-text-btn" id="btn-detail" title="播放详情">${icons.details}<span class="player-text-btn__label">详情</span></button>
+            <button class="icon-btn player-text-btn" id="btn-track" title="轨道选择">${icons.subtitle}<span class="player-text-btn__label">轨道</span></button>
+            <button class="icon-btn player-text-btn" id="btn-aspect" title="画面比例">${icons.tune}<span class="player-text-btn__label">比例</span></button>
+            <button class="icon-btn player-text-btn" id="btn-settings" title="播放设置">${icons.tune}<span class="player-text-btn__label">设置</span></button>
+            <button class="icon-btn player-text-btn" id="btn-rate" title="倍速">${icons.speed}<span class="player-text-btn__label">${settings.defaultRate.toFixed(2).replace(/0$/, '')}×</span></button>
+            <button class="icon-btn player-text-btn" id="btn-fullscreen" title="全屏">${icons.fullscreen}<span class="player-text-btn__label">全屏</span></button>
           </div>
         </div>
         ${episodes.length ? `<div class="player-episodes" id="player-episodes">${episodes
@@ -192,6 +192,10 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (toastEl.style.display = 'none'), 1500);
   };
+  const setLabel = (btn: HTMLElement | null, text: string) => {
+    const label = btn?.querySelector<HTMLElement>('.player-text-btn__label');
+    if (label) label.textContent = text;
+  };
 
   let playing = false;
   let duration = 0;
@@ -296,7 +300,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   rateBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     rate = rates[(rates.indexOf(rate) + 1) % rates.length];
-    rateBtn.textContent = `${rate.toFixed(2).replace(/0$/, '')}×`;
+    setLabel(rateBtn, `${rate.toFixed(2).replace(/0$/, '')}×`);
     mpv.setRate(rate).catch(() => {});
     toast(`倍速 ${rate}×`);
   });
@@ -310,7 +314,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
       '默认': 'no', '16:9': '16:9', '4:3': '4:3', '填充': 'auto', '裁剪': 'auto',
     };
     mpv.setProperty('video-aspect-override', map[aspect] ?? 'no').catch(() => {});
-    aspectBtn.textContent = aspect;
+    setLabel(aspectBtn, aspect);
   };
   aspectBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -325,7 +329,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   const setDm = (on: boolean) => {
     dmOn = on;
     canvas.style.display = on ? 'block' : 'none';
-    dmBtn.textContent = on ? '弹幕开' : '弹幕关';
+    setLabel(dmBtn, on ? '弹幕开' : '弹幕关');
     if (!on) danmaku.clear();
     else danmaku.push('弹幕已开启');
   };

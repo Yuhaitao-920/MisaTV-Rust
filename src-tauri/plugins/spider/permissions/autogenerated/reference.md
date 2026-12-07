@@ -10,6 +10,32 @@
 <tr>
 <td>
 
+`spider:allow-invoke`
+
+</td>
+<td>
+
+Enables the invoke command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`spider:deny-invoke`
+
+</td>
+<td>
+
+Denies the invoke command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `spider:allow-invoke-spider`
 
 </td>

@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the drive_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drive-login",
+          "markdownDescription": "Enables the drive_login command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drive_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drive-login",
+          "markdownDescription": "Denies the drive_login command without any pre-configured scope."
+        },
+        {
           "description": "Enables the sniff command without any pre-configured scope.",
           "type": "string",
           "const": "allow-sniff",
@@ -307,10 +319,10 @@
           "markdownDescription": "Denies the sniff command without any pre-configured scope."
         },
         {
-          "description": "允许前端调用网页嗅探命令\n#### This default permission set includes:\n\n- `allow-sniff`",
+          "description": "允许前端调用网页嗅探与网盘扫码登录命令\n#### This default permission set includes:\n\n- `allow-sniff`\n- `allow-drive-login`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "允许前端调用网页嗅探命令\n#### This default permission set includes:\n\n- `allow-sniff`"
+          "markdownDescription": "允许前端调用网页嗅探与网盘扫码登录命令\n#### This default permission set includes:\n\n- `allow-sniff`\n- `allow-drive-login`"
         }
       ]
     }

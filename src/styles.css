@@ -48,9 +48,12 @@
 
 * { box-sizing: border-box; }
 
+/* 全局宽度护栏：任何页面都不得把手机视口撑宽（对齐上游 Flutter 的约束布局）。 */
 html, body, #app {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
   height: 100%;
   overflow: hidden;
 }
@@ -72,14 +75,17 @@ input { outline: none; }
 .app {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 100%;
   background:
     radial-gradient(1000px 480px at 80% -10%, rgba(168, 217, 155, 0.06), transparent 70%),
     var(--bg);
 }
 
-.page-host { flex: 1; min-height: 0; overflow: hidden; position: relative; }
-.page { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 18px 24px; }
+.page-host { flex: 1; min-width: 0; min-height: 0; width: 100%; max-width: 100%; overflow: hidden; position: relative; }
+.page { position: absolute; inset: 0; width: 100%; max-width: 100%; overflow-y: auto; overflow-x: hidden; padding: 8px 18px 24px; }
 .page::-webkit-scrollbar { width: 6px; }
 .page::-webkit-scrollbar-thumb { background: var(--accent-soft); border-radius: 8px; }
 
@@ -282,12 +288,11 @@ input { outline: none; }
 .nav-item.is-active svg { transform: scale(1.08); }
 
 /* ---------- 详情页 ---------- */
-.detail-hero { position: relative; margin: -8px -18px 18px; padding: 46px 18px 18px; }
+.detail-hero { position: relative; margin: -8px -18px 18px; padding: 46px 18px 18px; overflow: hidden; }
 .detail-hero__bg {
   position: absolute; inset: 0;
   background-size: cover; background-position: center;
   filter: blur(18px) brightness(.32);
-  transform: scale(1.1);
 }
 .detail-topbar {
   position: relative; z-index: 3;
@@ -315,8 +320,8 @@ input { outline: none; }
 .detail-hero__title { font-family: var(--font-title); font-size: 22px; font-weight: 800; margin: 2px 0 8px; }
 .detail-tag { display: inline-block; padding: 3px 8px; border-radius: 8px; background: var(--card); font-size: 11px; margin-right: 6px; color: var(--text-dim); }
 .detail-tag--score { background: var(--accent-strong); color: var(--text); }
-.detail-desc { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin: 10px 0; }
-.detail-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.detail-desc { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin: 10px 0; overflow-wrap: anywhere; }
+.detail-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .btn-primary {
   background: var(--accent); color: #10160e;
   border-radius: var(--r-chip); padding: 9px 20px;
@@ -362,7 +367,8 @@ input { outline: none; }
 .player-top__title { flex: 1; min-width: 0; color: #fff; }
 .player-top__title strong { display: block; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player-top__title small { display: block; font-size: 12px; color: rgba(255,255,255,.7); margin-top: 2px; }
-.player-top__actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.player-top__actions { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.player-top__actions::-webkit-scrollbar { display: none; }
 .player-top__actions .icon-btn { color: #fff; }
 .player-top__actions svg { width: 18px; height: 18px; }
 .player-controls {
@@ -383,7 +389,14 @@ input { outline: none; }
 .player-row__right::-webkit-scrollbar { display: none; }
 .player-row .icon-btn { color: #fff; }
 .player-row .icon-btn svg { width: 20px; height: 20px; }
-.player-text-btn { font-size: 12px; padding: 4px 6px; border: 0; background: transparent; color: rgba(255,255,255,.7); white-space: nowrap; }
+/* 对齐上游 _barAction：图标 + 文字；窄屏只留图标，避免控制条顶出手机屏幕。 */
+.player-text-btn {
+  display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto;
+  font-size: 12px; padding: 4px 6px; border: 0; background: transparent;
+  color: rgba(255,255,255,.7); white-space: nowrap;
+}
+.player-text-btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.player-text-btn__label { display: inline-block; }
 .player-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 22px; z-index: 2; pointer-events: none; }
 .player-round { pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(0,0,0,.42); color: #fff; display: grid; place-items: center; }
 .player-round svg { width: 26px; height: 26px; }
@@ -404,8 +417,9 @@ input { outline: none; }
 .player-sheet__head button { background: none; border: 0; color: var(--text-dim); font-size: 16px; }
 #player-toast {
   position: absolute; top: 42%; left: 50%; transform: translateX(-50%);
+  max-width: calc(100vw - 32px); white-space: normal; overflow-wrap: anywhere;
   background: rgba(0,0,0,.7); color: #fff; padding: 8px 16px; border-radius: 12px;
-  font-size: 13px; z-index: 6; pointer-events: none;
+  font-size: 13px; text-align: center; z-index: 6; pointer-events: none;
 }
 .player-volume {
   position: absolute; left: 50%; top: 20%; transform: translateX(-50%);
@@ -414,6 +428,19 @@ input { outline: none; }
 }
 .player-volume__bar { width: 8px; height: 120px; border-radius: 8px; background: rgba(255,255,255,.2); position: relative; overflow: hidden; }
 .player-volume__fill { position: absolute; bottom: 0; left: 0; right: 0; height: 100%; background: var(--accent); }
+
+/* 上游 player_page.dart 的自适应策略：<1000 收文字，安卓手机隐藏桌面专属按键。 */
+@media (max-width: 999px) {
+  .player-text-btn__label { display: none; }
+  .player-text-btn { padding: 6px; }
+}
+@media (max-width: 599px) {
+  #btn-prev, #btn-play, #btn-next { display: none; }
+  .player-controls { padding-left: 10px; padding-right: 10px; }
+  .player-top { padding-left: 8px; padding-right: 8px; gap: 6px; }
+  .player-top__actions .icon-btn { width: 32px; height: 32px; }
+  .player-center { gap: 14px; }
+}
 
 /* ---------- 通用页面 ---------- */
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 2px 18px; }
@@ -442,7 +469,7 @@ input { outline: none; }
   padding: 13px 14px; border-bottom: 1px solid var(--divider);
 }
 .setting-item:last-child { border-bottom: 0; }
-.setting-item__label { flex: 1; font-size: 13px; }
+.setting-item__label { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .setting-item__label small { display: block; font-size: 10px; color: var(--text-faint); margin-top: 3px; }
 .setting-item__value { font-size: 12px; color: var(--text-faint); }
 .setting-item--toggle { cursor: pointer; }
@@ -454,17 +481,18 @@ input { outline: none; }
 /* ---------- 对话框 ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 50;
+  width: 100%; max-width: 100vw;
   background: rgba(0,0,0,.62); backdrop-filter: blur(4px);
   display: grid; place-items: center; padding: 24px;
 }
 .dialog {
-  width: 100%; max-width: 480px; max-height: 80vh; overflow-y: auto;
+  width: 100%; max-width: 480px; max-height: 80vh; overflow-y: auto; overflow-x: hidden;
   background: var(--card); border-radius: var(--r-dialog);
-  padding: 22px;
+  padding: 22px; overflow-wrap: anywhere;
 }
 .dialog h2 { font-family: var(--font-title); font-size: 18px; margin: 0 0 14px; }
 .dialog p { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin: 0 0 10px; }
-.dialog__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.dialog__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .site-manager__list { max-height: 52vh; overflow-y: auto; }
 .site-manager__list .list-row { border: 1px solid var(--divider); cursor: pointer; }
 .site-manager__list .list-row:hover { border-color: var(--accent); }
@@ -486,8 +514,9 @@ input { outline: none; }
 .toast {
   position: fixed; left: 50%; bottom: calc(96px + var(--safe-bottom));
   transform: translateX(-50%);
+  max-width: calc(100vw - 32px); white-space: normal; overflow-wrap: anywhere;
   background: var(--outline); color: #fff;
-  padding: 10px 16px; border-radius: 14px; font-size: 12px;
+  padding: 10px 16px; border-radius: 14px; font-size: 12px; text-align: center;
   z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.35);
 }
 
@@ -814,10 +843,12 @@ input { outline: none; }
 /* ============================================================
    手机适配：窄屏收紧间距、防止按钮溢出、安全区
    ============================================================ */
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   .feat-card { padding: 4px 14px 12px; border-radius: 20px; }
   .set-page { padding: 6px 10px 20px; }
-  .set-tab { padding: 10px 10px 9px; font-size: 12px; }
+  .set-tabs { gap: 0; }
+  .set-tab { padding: 10px 5px 9px; font-size: 11px; }
+  .set-tab__icon { display: none; }
   .set-section__head { padding: 12px 10px; }
   .feat-title, .set-title { font-size: 20px; }
 }
@@ -831,7 +862,8 @@ input { outline: none; }
 .im-page--sub { padding: 0; }
 .im-topbar__label { font-family: var(--font-title); font-size: 15px; font-weight: 700; color: var(--text-dim); }
 .im-sub-body {
-  position: absolute; inset: 44px 0 0; overflow-y: auto;
+  position: absolute; inset: 44px 0 0; width: 100%; max-width: 100%;
+  overflow-y: auto; overflow-x: hidden;
   padding: 10px 18px 24px; scrollbar-width: thin;
 }
 .im-sub-body::-webkit-scrollbar { width: 6px; }
@@ -872,7 +904,7 @@ input { outline: none; }
    独立二级页面（对齐上游 DavBrowsePage / MediaLibraryPage /
    VideoDownloadsPage / SyncPage / LivePlayerPage）
    ============================================================ */
-.sub-page { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.sub-page { position: absolute; inset: 0; width: 100%; max-width: 100%; min-width: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .sub-head {
   display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
@@ -884,7 +916,7 @@ input { outline: none; }
 .sub-head__title { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub-head__sub { font-size: 11px; color: var(--text-faint); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub-head__actions { display: flex; gap: 4px; flex: 0 0 auto; }
-.sub-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px)); scrollbar-width: thin; }
+.sub-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px)); scrollbar-width: thin; }
 .sub-loading { padding: 40px 12px; text-align: center; color: var(--text-faint); font-size: 13px; }
 .sub-hint { font-size: 12px; line-height: 1.7; color: var(--text-faint); margin: 4px 0 12px; }
 .sub-pad { padding: 2px 0; }
@@ -951,7 +983,7 @@ input { outline: none; }
 .sub-card__head svg { width: 18px; height: 18px; color: var(--accent); }
 .sub-field { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .sub-field label { font-size: 12px; color: var(--text-dim); min-width: 84px; }
-.sub-field .dialog-input { flex: 1; min-width: 140px; }
+.sub-field .dialog-input { flex: 1 1 140px; min-width: 0; width: 100%; }
 .sub-field code { font-size: 12px; color: var(--accent); background: var(--card-2); padding: 6px 10px; border-radius: 8px; }
 .sub-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 

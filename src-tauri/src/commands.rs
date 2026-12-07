@@ -527,6 +527,23 @@ pub async fn resolve_play<R: tauri::Runtime>(
         if spider_url.is_empty() {
             return Err("尚未导入蜘蛛加固壳，无法解析播放地址".to_string());
         }
+        // 对齐上游 drive_ext：每次取链前把本机网盘凭据同步给蜘蛛壳，
+        // 否则扫码成功后重试仍会拿到「还没有配置 Cookie」。
+        let cache_dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("spider")
+            .to_string_lossy()
+            .into_owned();
+        if let Err(e) = services::spider_runtime::sync_drive_accounts(
+            &app,
+            &state.netdisks,
+            &std::collections::HashMap::new(),
+            &cache_dir,
+        ) {
+            log::warn!("同步网盘凭据到蜘蛛失败: {e}");
+        }
         services::spider_runtime::play(&app, &site, &spider_url, &flag, &id, &state.flags).await?
     } else {
         let target = if !site.play_url.is_empty() && site.play_url.contains("{playUrl}") {

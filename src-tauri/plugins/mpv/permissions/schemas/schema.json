@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the add_subtitle command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-add-subtitle",
+          "markdownDescription": "Enables the add_subtitle command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the add_subtitle command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-add-subtitle",
+          "markdownDescription": "Denies the add_subtitle command without any pre-configured scope."
+        },
+        {
           "description": "Enables the create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-create",
@@ -317,6 +329,30 @@
           "type": "string",
           "const": "deny-destroy",
           "markdownDescription": "Denies the destroy command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_property command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-property",
+          "markdownDescription": "Enables the get_property command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_property command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-property",
+          "markdownDescription": "Denies the get_property command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-state",
+          "markdownDescription": "Enables the get_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-state",
+          "markdownDescription": "Denies the get_state command without any pre-configured scope."
         },
         {
           "description": "Enables the load_file command without any pre-configured scope.",
@@ -355,6 +391,18 @@
           "markdownDescription": "Denies the play command without any pre-configured scope."
         },
         {
+          "description": "Enables the screenshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-screenshot",
+          "markdownDescription": "Enables the screenshot command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the screenshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-screenshot",
+          "markdownDescription": "Denies the screenshot command without any pre-configured scope."
+        },
+        {
           "description": "Enables the seek command without any pre-configured scope.",
           "type": "string",
           "const": "allow-seek",
@@ -365,6 +413,30 @@
           "type": "string",
           "const": "deny-seek",
           "markdownDescription": "Denies the seek command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the select_track command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-select-track",
+          "markdownDescription": "Enables the select_track command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the select_track command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-select-track",
+          "markdownDescription": "Denies the select_track command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_property command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-property",
+          "markdownDescription": "Enables the set_property command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_property command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-property",
+          "markdownDescription": "Denies the set_property command without any pre-configured scope."
         },
         {
           "description": "Enables the set_rate command without any pre-configured scope.",
@@ -389,6 +461,24 @@
           "type": "string",
           "const": "deny-set-volume",
           "markdownDescription": "Denies the set_volume command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-tracks",
+          "markdownDescription": "Enables the tracks command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the tracks command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-tracks",
+          "markdownDescription": "Denies the tracks command without any pre-configured scope."
+        },
+        {
+          "description": "允许前端使用全部 mpv 播放器命令\n#### This default permission set includes:\n\n- `allow-create`\n- `allow-load-file`\n- `allow-play`\n- `allow-pause`\n- `allow-seek`\n- `allow-set-rate`\n- `allow-set-volume`\n- `allow-destroy`\n- `allow-get-state`\n- `allow-get-property`\n- `allow-set-property`\n- `allow-tracks`\n- `allow-select-track`\n- `allow-add-subtitle`\n- `allow-screenshot`",
+          "type": "string",
+          "const": "default",
+          "markdownDescription": "允许前端使用全部 mpv 播放器命令\n#### This default permission set includes:\n\n- `allow-create`\n- `allow-load-file`\n- `allow-play`\n- `allow-pause`\n- `allow-seek`\n- `allow-set-rate`\n- `allow-set-volume`\n- `allow-destroy`\n- `allow-get-state`\n- `allow-get-property`\n- `allow-set-property`\n- `allow-tracks`\n- `allow-select-track`\n- `allow-add-subtitle`\n- `allow-screenshot`"
         }
       ]
     }
