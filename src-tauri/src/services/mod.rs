@@ -5,6 +5,7 @@ pub mod epg;
 pub mod home_cache;
 pub mod live;
 pub mod netdisk;
+pub mod parse_service;
 pub mod relay;
 pub mod spider;
 pub mod spider_runtime;
