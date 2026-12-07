@@ -386,13 +386,23 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   let portrait = false;
   fsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    portrait = !portrait;
-    fsBtn.title = portrait ? '横屏全屏' : '竖屏全屏';
-    const label = fsBtn.querySelector('.player-text-btn__label');
-    if (label) label.textContent = portrait ? '横屏' : '竖屏';
-    void mpv.setOrientation(portrait).catch(() => {});
-    // 方向切换后画布尺寸变化，延迟重算弹幕/进度，避免坐标错位。
-    window.setTimeout(() => danmaku.resize(), 300);
+    const next = !portrait;
+    // 命令名必须与 Kotlin @Command 方法 setOrientation 一致；之前 Rust 调
+    // setOrientation、Kotlin 注册 set_orientation，命令被原生拒掉且前端静默吞错。
+    mpv
+      .setOrientation(next)
+      .then(() => {
+        portrait = next;
+        fsBtn.title = portrait ? '横屏全屏' : '竖屏全屏';
+        const label = fsBtn.querySelector('.player-text-btn__label');
+        if (label) label.textContent = portrait ? '横屏' : '竖屏';
+        toast(portrait ? '已切换竖屏' : '已切换横屏全屏');
+        // 方向切换后画布尺寸变化，延迟重算弹幕/进度，避免坐标错位。
+        window.setTimeout(() => danmaku.resize(), 300);
+      })
+      .catch((err) => {
+        toast(`全屏切换失败：${String(err ?? '').slice(0, 80)}`);
+      });
   });
 
   // 进度条拖拽

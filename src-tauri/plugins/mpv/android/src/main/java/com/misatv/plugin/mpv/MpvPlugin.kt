@@ -324,7 +324,7 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
      * 竖屏时恢复系统栏、退出沉浸；横屏时重新进入沉浸全屏。
      */
     @Command
-    fun set_orientation(invoke: Invoke) {
+    fun setOrientation(invoke: Invoke) {
         val args = invoke.parseArgs(OrientationArgs::class.java)
         try {
             activity.requestedOrientation = if (args.portrait) {
@@ -348,10 +348,13 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                     enterImmersiveFullscreen()
                 }
             }
-            log("INFO", "set_orientation: portrait=${args.portrait}")
+            // Tauri Android 插件按 Kotlin 方法名索引命令；Rust mobile.rs 调用的是
+            // run_mobile_plugin("setOrientation")，方法名必须一致，否则命令直接被拒
+            // （前端 catch 静默吞掉，表现为「全屏按钮没反应」）。
+            log("INFO", "setOrientation: portrait=${args.portrait}")
             invoke.resolve()
         } catch (e: Throwable) {
-            log("ERROR", "set_orientation failed: ${e.message}")
+            log("ERROR", "setOrientation failed: ${e.message}")
             invoke.reject(e.message)
         }
     }

@@ -330,10 +330,12 @@ input { outline: none; }
   color: var(--accent); font-size: 22px; font-weight: 800;
 }
 .cast__name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.detail-hero__inner { position: relative; display: flex; gap: 14px; }
+/* 对齐上游 detail_page.dart 手机竖屏 Row(crossAxisAlignment: start)：
+ * 右侧简介很长时，海报不拉伸成整列高度的占位块。 */
+.detail-hero__inner { position: relative; display: flex; align-items: flex-start; gap: 14px; }
 .detail-hero__poster {
   width: clamp(96px, 30vw, 132px); aspect-ratio: 2/3; border-radius: 20px;
-  object-fit: cover; flex: 0 0 auto;
+  object-fit: cover; flex: 0 0 auto; align-self: flex-start;
   box-shadow: 0 8px 28px rgba(0,0,0,.4);
 }
 .detail-hero__poster--ph {
