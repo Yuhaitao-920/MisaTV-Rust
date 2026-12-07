@@ -5,6 +5,7 @@ pub mod epg;
 pub mod hhplayer;
 pub mod home_cache;
 pub mod live;
+pub mod media_server;
 pub mod netdisk;
 pub mod parse_service;
 pub mod relay;

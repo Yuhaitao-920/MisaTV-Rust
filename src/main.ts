@@ -39,6 +39,14 @@ import { bindFeatures, renderFeatures, openFeatureDialog } from './pages/feature
 import { bindSettings, renderSettings, type SettingsPageKey } from './pages/settings';
 import { bindDetail, parseEpisodes, renderDetail } from './pages/detail';
 import { bindPlayer, renderPlayer } from './pages/player';
+import {
+  renderDavBrowse, bindDavBrowse,
+  renderMediaLibrary, bindMediaLibrary, type MediaTab,
+  renderDownloads, bindDownloads,
+  renderSync, bindSync,
+  renderLivePlayer, bindLivePlayer, type LiveCtx,
+  type DavServer,
+} from './pages/secondary';
 
 const eulaTerms = [
   '本软件是本地播放器与信息聚合客户端，仅用于个人学习、研究与技术交流，不提供、不存储、不分发任何音视频内容。',
@@ -50,7 +58,15 @@ const eulaTerms = [
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let currentTab: TabKey = 'home';
-let overlay: 'none' | 'detail' | 'player' = 'none';
+let overlay: 'none' | 'detail' | 'player' | 'secondary' = 'none';
+/** 二级独立页（对齐上游 DavBrowsePage / MediaLibraryPage / SyncPage / VideoDownloadsPage / LivePlayerPage）。 */
+type SecondaryState =
+  | { kind: 'dav'; server: DavServer }
+  | { kind: 'media'; tab: MediaTab }
+  | { kind: 'downloads' }
+  | { kind: 'sync' }
+  | { kind: 'live-player'; ctx: LiveCtx };
+let secondary: SecondaryState | null = null;
 let currentTitle = '';
 let currentVod: Vod | null = null;
 let currentPlayUrl = '';
@@ -537,6 +553,50 @@ function homeHandlers(host: HTMLElement, list?: VodList) {
 }
 
 /** 沉浸式模式：把常规页内容套进上游 ImmersiveShell 的大屏外壳。 */
+/** 打开一个二级独立页（记录来源 Tab，返回时回到原页）。 */
+function openSecondary(state: SecondaryState) {
+  secondary = state;
+  overlay = 'secondary';
+  void renderTab();
+}
+
+/** 渲染二级独立页：DAV / 媒体库 / 下载 / 同步 / 直播播放器。 */
+function renderSecondary(host: HTMLElement, state: SecondaryState) {
+  const back = () => goBack();
+  switch (state.kind) {
+    case 'dav':
+      host.innerHTML = renderDavBrowse(state.server);
+      bindDavBrowse(host, state.server, {
+        onBack: back,
+        onPlay: (url, title) => { void enterPlayer(title, url); },
+      });
+      break;
+    case 'media':
+      host.innerHTML = renderMediaLibrary(store.state, state.tab);
+      bindMediaLibrary(host, {
+        onBack: back,
+        onTab: (tab) => { state.tab = tab; renderSecondary(host, state); },
+        onPlay: (url, title) => { void enterPlayer(title, url); },
+      });
+      break;
+    case 'downloads':
+      host.innerHTML = renderDownloads(store.state);
+      bindDownloads(host, back);
+      break;
+    case 'sync':
+      host.innerHTML = renderSync(store.state);
+      bindSync(host, back);
+      break;
+    case 'live-player':
+      host.innerHTML = renderLivePlayer(state.ctx);
+      bindLivePlayer(host, state.ctx, {
+        onBack: back,
+        onPlay: (title, url) => { void enterPlayer(title, url); },
+      });
+      break;
+  }
+}
+
 function imShell(html: string, kind: 'search' | 'live' | 'library' | 'feature' | 'setting'): string {
   if (viewMode !== 'immersive') return html;
   switch (kind) {
@@ -550,6 +610,22 @@ function imShell(html: string, kind: 'search' | 'live' | 'library' | 'feature' |
 
 /** 设置页功能入口 → 打开对应功能弹窗（网盘 / WebDAV / BT / 蜘蛛 / 一起看等）。 */
 function openFeatureFromSettings(feature: string) {
+  // 二级独立页入口（对齐上游设置页 Navigator.push）。
+  if (feature.startsWith('page:')) {
+    const page = feature.slice('page:'.length);
+    switch (page) {
+      case 'dav': {
+        const list = store.state?.webdavs ?? [];
+        if (!list.length) { showToast('请先在 WebDAV 里添加一个服务器'); return; }
+        const w = list[0];
+        openSecondary({ kind: 'dav', server: { name: w.name || 'WebDAV', url: w.url, username: w.username, password: w.password } });
+        return;
+      }
+      case 'media': openSecondary({ kind: 'media', tab: 'server' }); return;
+      case 'downloads': openSecondary({ kind: 'downloads' }); return;
+      case 'sync': openSecondary({ kind: 'sync' }); return;
+    }
+  }
   openFeatureDialog(feature, {
     settings: store.state?.settings,
     onSetting: async (key, value) => {
@@ -563,6 +639,12 @@ function openFeatureFromSettings(feature: string) {
 async function renderTab() {
   const host = app.querySelector<HTMLElement>('#page-host')!;
   const navSlot = app.querySelector<HTMLElement>('#nav-slot')!;
+
+  if (overlay === 'secondary' && secondary) {
+    navSlot.innerHTML = '';
+    renderSecondary(host, secondary);
+    return;
+  }
 
   if (overlay === 'player') {
     host.innerHTML = renderPlayer({
@@ -700,7 +782,13 @@ async function renderTab() {
               showToast(`已导入 ${count} 个频道`);
             },
           ),
-        onPlay: (title, url) => openPlayer(title, url),
+        onPlay: (title, url) => {
+          // 对齐上游 open_player.dart：直播走独立的 LivePlayerPage（频道列表 + 节目单）。
+          openSecondary({
+            kind: 'live-player',
+            ctx: { title, url, channels: store.state?.liveChannels ?? [] },
+          });
+        },
         onRefresh: () => void renderTab(),
         onExport: () => showToast('直播线路导出请使用设置中的备份导出'),
       });
@@ -954,6 +1042,7 @@ function goBack() {
     | null;
   playerPage?._cleanup?.();
   overlay = 'none';
+  secondary = null;
   document.body.style.background = '';
   void renderTab();
 }

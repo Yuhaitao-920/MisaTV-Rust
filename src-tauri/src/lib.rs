@@ -61,6 +61,12 @@ pub fn run() {
             commands::sync_command,
             commands::sync_list,
             commands::sync_position,
+            commands::media_server_test,
+            commands::media_server_libraries,
+            commands::media_server_items,
+            commands::media_server_episodes,
+            commands::media_server_image_url,
+            commands::media_server_stream_url,
             commands::export_logs,
         ])
         .run(tauri::generate_context!())

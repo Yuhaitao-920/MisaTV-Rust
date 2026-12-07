@@ -78,11 +78,17 @@ export interface AppState {
   searchHistory?: string[];
   settings?: AppSettings;
   netdisks?: NetdiskAccount[];
+  /** WebDAV 服务器列表（后端 AppState.webdavs） */
+  webdavs?: WebDavAccount[];
   spiderUrl?: string;
   /** 订阅 parses[]：VIP / 网页解析接口 */
   parses?: ParseConfig[];
   /** 订阅 flags[]：需要解析的 VIP 线路 */
   flags?: string[];
+  mediaServers?: MediaServer[];
+  localMediaDirs?: string[];
+  downloadRecords?: DownloadRecord[];
+  syncSettings?: SyncSettings;
 }
 
 export interface ParseConfig {
@@ -520,6 +526,7 @@ export interface NetdiskProvider { id: string; name: string; loginUrl: string; l
 export interface ShareFile { name: string; fid: string; size: number; isDir: boolean; downloadUrl: string; }
 export interface WebDavConfig { url: string; username?: string; password?: string; }
 export interface WebDavEntry { name: string; href: string; isDir: boolean; size: number; modified: string; }
+export interface WebDavAccount { name: string; url: string; username?: string; password?: string; }
 export interface BtInfo { isMagnet: boolean; infoHash?: string; displayName?: string; trackers: string[]; }
 export interface BtStream { url: string; proxy?: string; supportsRange: boolean; }
 
@@ -641,3 +648,44 @@ export async function syncCommand(room: string, action: string, position = 0, us
 }
 export async function syncList(): Promise<SyncRoom[]> { return invoke<SyncRoom[]>('sync_list'); }
 export async function syncPosition(id: string): Promise<number | null> { return invoke<number | null>('sync_position', { id }); }
+
+// ---------- 二级页面：媒体库 / 下载 / 同步 ----------
+export interface MediaServer {
+  id: string; kind: string; name: string; baseUrl: string; apiKey?: string; userId?: string;
+}
+export interface MediaServerInfo { name: string; version: string; }
+export interface MediaLibrary { id: string; name: string; }
+export interface MediaItem {
+  id: string; name: string; subtitle?: string; kind?: string; seriesName?: string;
+  seasonNumber?: number; episodeNumber?: number; played?: boolean; positionMs?: number;
+  isSeries?: boolean; isPlayable?: boolean;
+}
+export interface DownloadRecord {
+  id: string; title: string; url: string; status: string; size?: number;
+  progress?: number; createdAt?: number;
+}
+export interface SyncSettings {
+  deviceName?: string; lanToken?: string; remotePath?: string; lastSyncAt?: number;
+}
+
+export async function mediaTest(server: MediaServer): Promise<MediaServerInfo> {
+  return invoke<MediaServerInfo>('media_server_test', { server });
+}
+export async function mediaLibraries(server: MediaServer): Promise<MediaLibrary[]> {
+  return invoke<MediaLibrary[]>('media_server_libraries', { server });
+}
+export async function mediaItems(server: MediaServer, parentId: string, search: string): Promise<MediaItem[]> {
+  return invoke<MediaItem[]>('media_server_items', { server, parentId, search });
+}
+export async function mediaEpisodes(server: MediaServer, seriesId: string): Promise<MediaItem[]> {
+  return invoke<MediaItem[]>('media_server_episodes', { server, seriesId });
+}
+export async function mediaImageUrl(server: MediaServer, itemId: string): Promise<string> {
+  return invoke<string>('media_server_image_url', { server, itemId });
+}
+export async function mediaStreamUrl(server: MediaServer, itemId: string): Promise<string> {
+  return invoke<string>('media_server_stream_url', { server, itemId });
+}
+export async function saveWebdav(account: WebDavAccount): Promise<void> {
+  return invoke<void>('save_webdav', { account });
+}

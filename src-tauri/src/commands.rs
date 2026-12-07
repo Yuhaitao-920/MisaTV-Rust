@@ -5,7 +5,7 @@ use tauri::{Manager, State};
 use tauri_plugin_sniff::SniffExt;
 
 use crate::{
-    models::{AppState, FavoriteItem, HistoryItem, SiteConfig, Vod, VodList},
+    models::{AppState, FavoriteItem, HistoryItem, MediaServer, SiteConfig, Vod, VodList},
     services::{self, cms},
     state::StateStore,
 };
@@ -869,4 +869,59 @@ pub fn export_logs(app: tauri::AppHandle) -> Result<String, String> {
     }
     log::info!("导出运行日志 {} 个文件到 {}", copied, dest.display());
     Ok(format!("{}（{} 个文件）", dest.display(), copied))
+}
+
+// ---------- 媒体服务器（Emby / Jellyfin）----------
+
+#[tauri::command]
+pub async fn media_server_test(server: MediaServer) -> Result<services::media_server::ServerInfo, String> {
+    services::media_server::test(&server).await
+}
+
+#[tauri::command]
+pub async fn media_server_libraries(server: MediaServer) -> Result<Vec<services::media_server::MediaLibrary>, String> {
+    services::media_server::libraries(&server).await
+}
+
+#[tauri::command]
+pub async fn media_server_items(
+    server: MediaServer,
+    parent_id: String,
+    search: String,
+) -> Result<Vec<services::media_server::MediaItem>, String> {
+    services::media_server::items(&server, &parent_id, &search).await
+}
+
+#[tauri::command]
+pub async fn media_server_episodes(
+    server: MediaServer,
+    series_id: String,
+) -> Result<Vec<services::media_server::MediaItem>, String> {
+    services::media_server::episodes(&server, &series_id).await
+}
+
+#[tauri::command]
+pub fn media_server_image_url(server: MediaServer, item_id: String) -> String {
+    services::media_server::image_url(
+        &server,
+        &services::media_server::MediaItem {
+            id: item_id,
+            name: String::new(), subtitle: String::new(), kind: String::new(),
+            series_name: String::new(), season_number: 0, episode_number: 0,
+            played: false, position_ms: 0, is_series: false, is_playable: true,
+        },
+    )
+}
+
+#[tauri::command]
+pub fn media_server_stream_url(server: MediaServer, item_id: String) -> String {
+    services::media_server::stream_url(
+        &server,
+        &services::media_server::MediaItem {
+            id: item_id,
+            name: String::new(), subtitle: String::new(), kind: String::new(),
+            series_name: String::new(), season_number: 0, episode_number: 0,
+            played: false, position_ms: 0, is_series: false, is_playable: true,
+        },
+    )
 }

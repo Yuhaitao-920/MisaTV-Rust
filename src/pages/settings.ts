@@ -141,7 +141,13 @@ export function renderSettings(settings?: AppSettings, theme = 'dark', viewMode 
         <div class="set-hint">夸克 / 百度 / UC 等需在应用内扫码登录后才能取流。</div>
       `, true)}
       ${section('WebDAV', 'dns', '', `
-        ${actionRow('feature:webdav', 'WebDAV 浏览')}
+        ${actionRow('page:dav', 'WebDAV 服务器浏览', '目录 / 播放')}
+        ${actionRow('feature:webdav', '临时浏览（输入地址）')}
+      `, false)}
+      ${section('协同与媒体', 'group', '', `
+        ${actionRow('page:media', '媒体库', 'Emby / Jellyfin · 本地视频')}
+        ${actionRow('page:downloads', '下载管理', '下载记录 / 边播缓存')}
+        ${actionRow('page:sync', '多端同步', 'WebDAV / 局域网 / 一起看')}
       `, false)}
       ${section('数据', 'download', '', `
         ${actionRow('backup-export', '备份导出')}
@@ -213,6 +219,10 @@ export function bindSettings(root: HTMLElement, handlers: SettingsHandlers = {})
   // 功能入口：交给 main.ts 打开对应弹窗
   root.querySelectorAll<HTMLElement>('[data-action^="feature:"]').forEach((el) => {
     el.addEventListener('click', () => handlers.onFeature?.((el.dataset.action ?? '').slice('feature:'.length)));
+  });
+  // 二级独立页入口：dav / media / downloads / sync（对齐上游设置页的 Navigator.push）
+  root.querySelectorAll<HTMLElement>('[data-action^="page:"]').forEach((el) => {
+    el.addEventListener('click', () => handlers.onFeature?.(`page:${(el.dataset.action ?? '').slice('page:'.length)}`));
   });
 
   root.querySelectorAll<HTMLElement>('[data-setting]').forEach((row) => {

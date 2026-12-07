@@ -33,6 +33,74 @@ pub struct AppState {
     /// 订阅的 flags[]：需要 VIP 解析的线路标记。
     #[serde(default)]
     pub flags: Vec<String>,
+    /// 媒体服务器（Emby / Jellyfin）配置。
+    #[serde(default)]
+    pub media_servers: Vec<MediaServer>,
+    /// 本地视频扫描目录。
+    #[serde(default)]
+    pub local_media_dirs: Vec<String>,
+    /// 下载记录（播放器下载的视频 / 边播缓存清单）。
+    #[serde(default)]
+    pub download_records: Vec<DownloadRecord>,
+    /// 多端同步设置。
+    #[serde(default)]
+    pub sync_settings: SyncSettings,
+}
+
+/// 媒体服务器（Emby / Jellyfin）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaServer {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key: String,
+    #[serde(default)]
+    pub user_id: String,
+}
+
+/// 一条下载记录。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadRecord {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    /// waiting / downloading / paused / completed / failed
+    pub status: String,
+    #[serde(default)]
+    pub size: u64,
+    #[serde(default)]
+    pub progress: f64,
+    #[serde(default)]
+    pub created_at: i64,
+}
+
+/// 多端同步设置。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncSettings {
+    #[serde(default)]
+    pub device_name: String,
+    #[serde(default)]
+    pub lan_token: String,
+    #[serde(default)]
+    pub remote_path: String,
+    #[serde(default)]
+    pub last_sync_at: i64,
+}
+
+impl Default for SyncSettings {
+    fn default() -> Self {
+        Self {
+            device_name: String::new(),
+            lan_token: String::new(),
+            remote_path: "/MisaTV/sync.json".into(),
+            last_sync_at: 0,
+        }
+    }
 }
 
 /// TVBox `parses[]` 中的一条解析接口。
@@ -254,6 +322,10 @@ impl Default for AppState {
             spider_url: String::new(),
             parses: Vec::new(),
             flags: Vec::new(),
+            media_servers: Vec::new(),
+            local_media_dirs: Vec::new(),
+            download_records: Vec::new(),
+            sync_settings: SyncSettings::default(),
         }
     }
 }
