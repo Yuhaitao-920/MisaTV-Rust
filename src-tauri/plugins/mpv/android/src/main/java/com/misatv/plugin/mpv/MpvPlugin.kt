@@ -159,6 +159,15 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                 // 只有 Surface 创建后才切到 mediacodec_embed，避免 GPU vo 无 Surface 时 native 崩溃。
                 val config = MpvConfiguration(playerName = "misatv")
                 val p = MpvPlayer(config)
+                // 竖屏视频（如短剧）在宽屏 Surface 上必须保持原始比例并居中，
+                // 不能拉伸铺满：keepaspect + 居中对齐，黑边 letterbox。
+                // 对齐上游 _videoView 的 PlayerFit.contain（Center + AspectRatio）。
+                checkResult("keepaspect", p.setProperty("keepaspect", "yes"))
+                // video-align-x/y 默认即 0（居中），mpv 会按源比例 letterbox，
+                // 竖屏视频在宽屏上自然居中留黑边，无需写入数值属性（避免格式错误）。
+                // 不覆盖视频比例：video-aspect-override 保持默认 no（用源比例）。
+                // 注意不要在 loadFile 时反复写该属性，部分 libmpv 构建会报
+                // ErrorPropertyFormat 并触发 VideoReconfig（表现为播放卡住）。
                 observeProperties(p)
                 p.registerEventListener { event ->
                     val obj = JSObject()
