@@ -802,13 +802,16 @@ function isDirectUrl(url: string): boolean {
  */
 async function enterPlayer(title: string, url: string) {
   currentTitle = title;
-  currentPlayUrl = url;
+  // 不要把选集里的原始 ID（例如夸克分享 token）当成播放地址。
+  // 只有经过蜘蛛/解析确认的可播放 URL 才允许进入播放器。
+  currentPlayUrl = '';
   currentPlayHeaders = {};
   if (!currentEpisodes.length) currentEpisodes = [];
 
   const key = siteKeyOf(currentVod?.source);
   const flag = currentVod?.playFrom?.split('$$$')[0] ?? '';
   let play = normalizeSpiderPlay(url, flag);
+  let resolveError = '';
 
   if (key && url) {
     try {
@@ -819,12 +822,16 @@ async function enterPlayer(title: string, url: string) {
         void openExternal(play.externalLink);
         return;
       }
-    } catch {
-      // 蜘蛛解析失败时保留原始选集地址，继续走解析链/直链尝试。
+    } catch (e) {
+      resolveError = e instanceof Error ? e.message : String(e);
     }
   }
 
-  if (play.url) currentPlayUrl = play.url;
+  if (!play.url) {
+    showToast(resolveError || play.message || '没有可用的播放地址，请检查网盘登录或换一条线路');
+    return;
+  }
+  currentPlayUrl = play.url;
   currentPlayHeaders = play.headers;
 
   const vip = !!store.state?.flags?.some((f) => f === flag);
@@ -838,10 +845,14 @@ async function enterPlayer(title: string, url: string) {
         currentPlayHeaders = { ...play.headers, ...parsed.headers };
         showToast(`解析成功（${parsed.via || '解析接口'}）`);
       } else {
+        currentPlayUrl = '';
         showToast(play.message || '解析接口与网页嗅探都没有找到可播放地址');
+        return;
       }
     } catch (e) {
+      currentPlayUrl = '';
       showToast(`解析失败：${e instanceof Error ? e.message : String(e)}`);
+      return;
     }
   } else if (play.message && !play.playable) {
     showToast(play.message);

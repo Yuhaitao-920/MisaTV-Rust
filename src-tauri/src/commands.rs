@@ -541,6 +541,13 @@ pub async fn resolve_play<R: tauri::Runtime>(
             map.insert("parse".into(), serde_json::json!(1));
         }
     }
+    let preview: String = serde_json::to_string(&result)
+        .unwrap_or_default()
+        .chars()
+        .take(600)
+        .collect();
+    let id_preview: String = id.chars().take(160).collect();
+    log::info!("resolve_play: flag={flag} id={id_preview} result={preview}");
     Ok(result)
 }
 
@@ -556,7 +563,7 @@ pub async fn resolve_parse<R: tauri::Runtime>(
     let state = store.snapshot();
     let parses = state.parses.clone();
     let app_for_sniff = app.clone();
-    Ok(services::parse_service::resolve(&parses, &target, &headers, &click, move |url, h, c| {
+    let resolved = services::parse_service::resolve(&parses, &target, &headers, &click, move |url, h, c| {
         let app = app_for_sniff.clone();
         async move {
             let args = tauri_plugin_sniff::SniffArgs {
@@ -581,7 +588,16 @@ pub async fn resolve_parse<R: tauri::Runtime>(
             }
         }
     })
-    .await)
+    .await;
+    let target_preview: String = target.chars().take(200).collect();
+    match &resolved {
+        Some(hit) => {
+            let url_preview: String = hit.url.chars().take(200).collect();
+            log::info!("resolve_parse: target={target_preview} -> {url_preview} ({})", hit.via);
+        }
+        None => log::warn!("resolve_parse: target={target_preview} -> 无结果"),
+    }
+    Ok(resolved)
 }
 
 fn is_spider(site: &SiteConfig) -> bool {

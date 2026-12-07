@@ -221,11 +221,19 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     const strip = root.querySelector<HTMLElement>('#player-episodes');
     if (strip) strip.style.display = strip.style.display === 'none' ? 'flex' : 'none';
   });
+  const seekBy = (seconds: number) => {
+    if (!started || !surface.dataset.mpvReady) {
+      toast('暂无可播放内容');
+      return;
+    }
+    mpv.seek(seconds).catch(() => {});
+    toast(seconds < 0 ? '« 10 秒' : '» 10 秒');
+  };
   root.querySelector('#btn-back10')?.addEventListener('click', (e) => {
-    e.stopPropagation(); mpv.seek(-10).catch(() => {}); toast('« 10 秒');
+    e.stopPropagation(); seekBy(-10);
   });
   root.querySelector('#btn-forward10')?.addEventListener('click', (e) => {
-    e.stopPropagation(); mpv.seek(10).catch(() => {}); toast('» 10 秒');
+    e.stopPropagation(); seekBy(10);
   });
 
   // 倍速
@@ -246,10 +254,9 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   let aspect = s.aspectRatio;
   const applyAspect = () => {
     const map: Record<string, string> = {
-      '默认': 'aspect', '16:9': '16:9', '4:3': '4:3', '填充': 'stretch', '裁剪': 'crop',
+      '默认': 'no', '16:9': '16:9', '4:3': '4:3', '填充': 'auto', '裁剪': 'auto',
     };
-    if (aspect === '默认') mpv.setProperty('video-aspect-override', '').catch(() => {});
-    else mpv.setProperty('video-aspect-override', map[aspect] ?? '').catch(() => {});
+    mpv.setProperty('video-aspect-override', map[aspect] ?? 'no').catch(() => {});
     aspectBtn.textContent = aspect;
   };
   aspectBtn.addEventListener('click', (e) => {
@@ -357,8 +364,8 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
       setVolume(volume + (dy < 0 ? 10 : -10));
     } else if (Math.abs(dx) < 30 && Math.abs(dy) < 30 && dt < 400) {
       const rect = surface.getBoundingClientRect();
-      if (e.clientX < rect.left + rect.width * 0.35) { mpv.seek(-10).catch(() => {}); toast('« 10 秒'); }
-      else if (e.clientX > rect.left + rect.width * 0.65) { mpv.seek(10).catch(() => {}); toast('» 10 秒'); }
+      if (e.clientX < rect.left + rect.width * 0.35) seekBy(-10);
+      else if (e.clientX > rect.left + rect.width * 0.65) seekBy(10);
       else void togglePlay();
     }
     showControls();
@@ -408,7 +415,8 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     surface.dataset.mpvReady = 'true';
     page.dataset.ready = 'true';
     document.body.style.background = 'transparent';
-    if (ctx.url) {
+    const loadable = !!ctx.url && /^(https?:|file:)/i.test(ctx.url);
+    if (loadable) {
       await mpv.loadFile(ctx.url, ctx.headers).catch(() => {});
       started = true;
     }
