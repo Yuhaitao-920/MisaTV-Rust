@@ -7,7 +7,6 @@ import android.graphics.PixelFormat
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -20,6 +19,21 @@ import app.tauri.plugin.Plugin
 import fr.nextv.libmpv.LibMpv
 import fr.nextv.libmpv.MpvConfiguration
 import fr.nextv.libmpv.MpvPlayer
+import fr.nextv.libmpv.command
+import fr.nextv.libmpv.onSurfaceCreated
+import fr.nextv.libmpv.onSurfaceDestroyed
+import fr.nextv.libmpv.onSurfaceSizeChanged
+import fr.nextv.libmpv.observeProperty
+import fr.nextv.libmpv.play
+import fr.nextv.libmpv.pause
+import fr.nextv.libmpv.setProperty
+import fr.nextv.libmpv.setMediaSource
+import fr.nextv.libmpv.tracks
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
 
 @InvokeArg
 class LoadFileArgs {
@@ -60,55 +74,67 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
 
     private var player: MpvPlayer? = null
     private var surfaceView: SurfaceView? = null
+    private var surfaceReady = false
+    private var pendingLoad: LoadFileArgs? = null
+    private val props = ConcurrentHashMap<String, Any>()
 
     override fun load(webView: WebView) {
-        // libmpv 的 Surface 必须位于 WebView 之下，WebView 本身透明。
         webView.setBackgroundColor(Color.TRANSPARENT)
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            log(
+                "ERROR",
+                "uncaught on ${thread.name}: ${error.javaClass.name}: ${error.message}\n" +
+                    error.stackTrace.take(12).joinToString("\n") { "  at $it" },
+            )
+            previous?.uncaughtException(thread, error)
+        }
     }
 
     /**
-     * libmpv-android 的示例在 Activity.init 里显式调用 LibMpv.initializeLibMpv()，
-     * 库本身不会自动加载 .so。漏掉这步时 MpvPlayer 构造会抛
-     * “No implementation found for LibMpv.createMpvHandle”。
-     *
-     * 先自行 System.loadLibrary 再调官方初始化：官方实现用 finally 无条件把
-     * initialized 置 true，一旦首次加载失败将无法重试；自己加载能拿到真实错误。
+     * libmpv-android 不会自动加载 .so；必须先 load 再调官方初始化。
+     * 官方 initializeLibMpv() 用 finally 无条件置 initialized=true，首次失败后无法重试，
+     * 所以这里先自行 loadLibrary，拿到真实错误再交给官方方法。
      */
     private fun ensureMpvNative() {
+        log("INFO", "ensureMpvNative: begin")
         System.loadLibrary("mpv")
         System.loadLibrary("mpv-android")
         LibMpv.initializeLibMpv()
+        log("INFO", "ensureMpvNative: done")
     }
 
     @Command
     fun create(invoke: Invoke) {
         try {
-            // 播放器以横屏呈现（对齐上游 MisaTV 播放体验）；退出时由 destroy 恢复。
+            log("INFO", "create: begin")
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             if (player == null) {
                 ensureMpvNative()
-                val config = MpvConfiguration(
-                    playerName = "misatv",
-                    otherOptions = mapOf(
-                        "vo" to "gpu",
-                        "force-window" to "yes",
-                        "keep-open" to "yes",
-                        "osc" to "no",
-                        "input-default-bindings" to "no",
-                    ),
-                )
+                // 对齐官方示例：默认 MediaCodecEmbed + MediaCodec，vo 初始为 null，
+                // 只有 Surface 创建后才切到 mediacodec_embed，避免 GPU vo 无 Surface 时 native 崩溃。
+                val config = MpvConfiguration(playerName = "misatv")
                 val p = MpvPlayer(config)
+                observeProperties(p)
                 p.registerEventListener { event ->
                     val obj = JSObject()
                     obj.put("type", event.javaClass.simpleName)
                     obj.put("raw", event.toString())
+                    if (event is LibMpv.Event.PropertyChange) {
+                        props[event.name] = event.value.toPlainValue()
+                    }
+                    if (event is LibMpv.Event.EndFile) {
+                        log("INFO", "mpv EndFile: reason=${event.reason}, error=${event.error}")
+                    }
                     trigger("event", obj)
                 }
                 player = p
+                log("INFO", "create: player ready")
             }
             attachSurfaceView()
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "create failed: ${e.javaClass.name}: ${e.message}")
             invoke.reject("mpv create failed: ${e.message}")
         }
     }
@@ -117,29 +143,58 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun loadFile(invoke: Invoke) {
         val args = invoke.parseArgs(LoadFileArgs::class.java)
         try {
-            val headers = args.headers.orEmpty()
-            val options = mutableListOf<String>()
-            if (headers.isNotEmpty()) {
-                val headerString = headers.entries.joinToString("\r\n") { "${it.key}: ${it.value}" } + "\r\n"
-                options += "http-header-fields=$headerString"
+            if (!surfaceReady || player == null) {
+                log("INFO", "loadFile: queued until surface ready (${args.url.take(160)})")
+                pendingLoad = args
+                invoke.resolve()
+                return
             }
-            if (options.isEmpty()) {
-                jniCommand(arrayOf("loadfile", args.url, "replace"))
-            } else {
-                jniCommand(arrayOf("loadfile", args.url, "replace") + options)
-            }
+            doLoadFile(args.url, args.headers.orEmpty())
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "loadFile failed: ${e.javaClass.name}: ${e.message}")
             invoke.reject("mpv loadfile failed: ${e.message}")
+        }
+    }
+
+    private fun doLoadFile(url: String, headers: Map<String, String>) {
+        val p = player ?: return
+        val cleanUrl = url.trim()
+        if (cleanUrl.isEmpty()) {
+            log("ERROR", "loadFile: empty url")
+            return
+        }
+        if (headers.isNotEmpty()) {
+            val headerString = headers.entries.joinToString("\r\n") { (k, v) ->
+                "${sanitize(k)}: ${sanitize(v)}"
+            } + "\r\n"
+            checkResult("http-header-fields", p.setProperty("http-header-fields", headerString))
+        } else {
+            checkResult("http-header-fields", p.setProperty("http-header-fields", ""))
+        }
+        log("INFO", "loadFile: ${cleanUrl.take(240)}")
+        val result = p.setMediaSource(url = cleanUrl)
+        if (result != LibMpv.Result.Success) {
+            log("ERROR", "loadFile returned $result")
+        }
+    }
+
+    private fun sanitize(value: String): String =
+        value.replace(Regex("[\\r\\n]+"), " ").trim()
+
+    private fun checkResult(name: String, result: LibMpv.Result) {
+        if (result != LibMpv.Result.Success) {
+            log("ERROR", "$name returned $result")
         }
     }
 
     @Command
     fun play(invoke: Invoke) {
         try {
-            jniSetString("pause", "no")
+            player?.play()
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "play failed: ${e.message}")
             invoke.reject(e.message)
         }
     }
@@ -147,9 +202,10 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun pause(invoke: Invoke) {
         try {
-            jniSetString("pause", "yes")
+            player?.pause()
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "pause failed: ${e.message}")
             invoke.reject(e.message)
         }
     }
@@ -158,9 +214,14 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun seek(invoke: Invoke) {
         val args = invoke.parseArgs(SeekArgs::class.java)
         try {
-            jniCommand(arrayOf("seek", args.seconds.toString(), "relative"))
+            val p = player ?: throw IllegalStateException("player not created")
+            checkResult(
+                "seek",
+                p.command(arrayOf<String?>("seek", args.seconds.toString(), "relative")),
+            )
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "seek failed: ${e.message}")
             invoke.reject(e.message)
         }
     }
@@ -169,9 +230,11 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun setRate(invoke: Invoke) {
         val args = invoke.parseArgs(RateArgs::class.java)
         try {
-            jniSetDouble("speed", args.rate)
+            val p = player ?: throw IllegalStateException("player not created")
+            checkResult("speed", p.setProperty("speed", args.rate))
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "setRate failed: ${e.message}")
             invoke.reject(e.message)
         }
     }
@@ -180,9 +243,11 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun setVolume(invoke: Invoke) {
         val args = invoke.parseArgs(VolumeArgs::class.java)
         try {
-            jniSetDouble("volume", args.volume)
+            val p = player ?: throw IllegalStateException("player not created")
+            checkResult("volume", p.setProperty("volume", args.volume))
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "setVolume failed: ${e.message}")
             invoke.reject(e.message)
         }
     }
@@ -190,28 +255,36 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun destroy(invoke: Invoke) {
         try {
-            surfaceView?.holder?.surface?.let { jniDetach() }
+            log("INFO", "destroy: begin")
+            val p = player
+            surfaceView?.holder?.removeCallback(surfaceCallback)
             surfaceView?.let { (it.parent as? ViewGroup)?.removeView(it) }
             surfaceView = null
-            player?.release()
+            surfaceReady = false
+            pendingLoad = null
+            p?.onSurfaceDestroyed()
+            p?.release()
             player = null
+            props.clear()
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            log("INFO", "destroy: done")
             invoke.resolve()
         } catch (e: Throwable) {
+            log("ERROR", "destroy failed: ${e.message}")
             invoke.reject(e.message)
         }
     }
 
-    /** 一次性读取播放状态：时间、时长、暂停、EOF、当前路径。 */
+    /** 一次性读取播放状态：从 mpv 属性观察缓存中取值。 */
     @Command
     fun getState(invoke: Invoke) {
         try {
             val obj = JSObject()
-            obj.put("timePos", jniGetDouble("time-pos", 0.0))
-            obj.put("duration", jniGetDouble("duration", 0.0))
-            obj.put("paused", jniGetBool("pause", false))
-            obj.put("eofReached", jniGetBool("eof-reached", false))
-            obj.put("path", jniGetString("path", ""))
+            obj.put("timePos", props["time-pos"] as? Double ?: 0.0)
+            obj.put("duration", props["duration"] as? Double ?: 0.0)
+            obj.put("paused", props["pause"] as? Boolean ?: false)
+            obj.put("eofReached", props["eof-reached"] as? Boolean ?: false)
+            obj.put("path", props["path"] as? String ?: "")
             invoke.resolve(obj)
         } catch (e: Throwable) {
             invoke.reject(e.message)
@@ -223,7 +296,8 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(PropertyArgs::class.java)
         try {
             val obj = JSObject()
-            obj.put("value", jniGetString(args.key, ""))
+            val value = props[args.key]
+            obj.put("value", value?.toString() ?: "")
             invoke.resolve(obj)
         } catch (e: Throwable) {
             invoke.reject(e.message)
@@ -234,7 +308,8 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun setProperty(invoke: Invoke) {
         val args = invoke.parseArgs(PropertyArgs::class.java)
         try {
-            jniSetString(args.key, args.value ?: "")
+            val p = player ?: throw IllegalStateException("player not created")
+            checkResult(args.key, p.setProperty(args.key, args.value ?: ""))
             invoke.resolve()
         } catch (e: Throwable) {
             invoke.reject(e.message)
@@ -246,23 +321,41 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun tracks(invoke: Invoke) {
         try {
             val arr = org.json.JSONArray()
-            val count = jniGetInt("track-list/count", 0)
-            for (i in 0 until count) {
-                fun s(prop: String) = jniGetString("track-list/$i/$prop", "")
-                fun b(prop: String) = jniGetBool("track-list/$i/$prop", false)
+            player?.tracks?.forEach { track ->
                 val obj = org.json.JSONObject()
-                obj.put("id", jniGetInt("track-list/$i/id", 0).toLong())
-                obj.put("kind", s("type"))
-                obj.put("title", s("title"))
-                obj.put("lang", s("lang"))
-                obj.put("selected", b("selected"))
-                obj.put("external", b("external"))
+                when (track) {
+                    is LibMpv.Track.Video -> {
+                        obj.put("id", track.id.toLong())
+                        obj.put("kind", "video")
+                        obj.put("title", "视频 ${track.id} (${track.width}x${track.height})")
+                        obj.put("lang", "")
+                        obj.put("selected", track.selected)
+                        obj.put("external", false)
+                    }
+                    is LibMpv.Track.Audio -> {
+                        obj.put("id", track.id.toLong())
+                        obj.put("kind", "audio")
+                        obj.put("title", track.name.ifBlank { "音轨 ${track.id}" })
+                        obj.put("lang", track.lang ?: "")
+                        obj.put("selected", track.selected)
+                        obj.put("external", false)
+                    }
+                    is LibMpv.Track.Text -> {
+                        obj.put("id", track.id.toLong())
+                        obj.put("kind", "sub")
+                        obj.put("title", track.name.ifBlank { "字幕 ${track.id}" })
+                        obj.put("lang", track.lang ?: "")
+                        obj.put("selected", track.selected)
+                        obj.put("external", false)
+                    }
+                }
                 arr.put(obj)
             }
             val result = JSObject()
             result.put("tracks", arr)
             invoke.resolve(result)
         } catch (e: Throwable) {
+            log("ERROR", "tracks failed: ${e.message}")
             invoke.reject(e.message)
         }
     }
@@ -272,7 +365,15 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun addSubtitle(invoke: Invoke) {
         val args = invoke.parseArgs(SubtitleArgs::class.java)
         try {
-            jniCommand(arrayOf("sub-add", args.url, "select", args.title ?: "", args.lang ?: ""))
+            val p = player ?: throw IllegalStateException("player not created")
+            checkResult(
+                "sub-add",
+                p.command(
+                    arrayOf<String?>(
+                        "sub-add", args.url, "select", args.title ?: "", args.lang ?: "",
+                    ),
+                ),
+            )
             invoke.resolve()
         } catch (e: Throwable) {
             invoke.reject(e.message)
@@ -285,14 +386,51 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             val dir = activity.getExternalFilesDir("screenshots")?.absolutePath
                 ?: activity.cacheDir.absolutePath
-            jniSetString("screenshot-directory", dir)
-            jniSetString("screenshot-format", "jpg")
-            jniCommand(arrayOf("screenshot"))
+            val p = player ?: throw IllegalStateException("player not created")
+            checkResult("screenshot-directory", p.setProperty("screenshot-directory", dir))
+            checkResult("screenshot-format", p.setProperty("screenshot-format", "jpg"))
+            checkResult("screenshot", p.command(arrayOf<String?>("screenshot")))
             val obj = JSObject()
             obj.put("path", dir)
             invoke.resolve(obj)
         } catch (e: Throwable) {
             invoke.reject(e.message)
+        }
+    }
+
+    private fun observeProperties(p: MpvPlayer) {
+        p.observeProperty("time-pos", LibMpv.Format.Double)
+        p.observeProperty("duration", LibMpv.Format.Double)
+        p.observeProperty("pause", LibMpv.Format.Flag)
+        p.observeProperty("eof-reached", LibMpv.Format.Flag)
+        p.observeProperty("path", LibMpv.Format.String)
+    }
+
+    private fun LibMpv.Value.toPlainValue(): Any = when (this) {
+        is LibMpv.Value.MpvNone -> ""
+        is LibMpv.Value.MpvString -> value
+        is LibMpv.Value.MpvDouble -> value.toDouble()
+        is LibMpv.Value.MpvLong -> value
+        is LibMpv.Value.MpvBoolean -> value
+    }
+
+    private val surfaceCallback = object : SurfaceHolder.Callback {
+        override fun surfaceCreated(holder: SurfaceHolder) {
+            log("INFO", "surfaceCreated")
+            player?.onSurfaceCreated(holder.surface)
+            surfaceReady = true
+            pendingLoad?.let { doLoadFile(it.url, it.headers.orEmpty()) }
+            pendingLoad = null
+        }
+
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            player?.onSurfaceSizeChanged(width, height)
+        }
+
+        override fun surfaceDestroyed(holder: SurfaceHolder) {
+            log("INFO", "surfaceDestroyed")
+            surfaceReady = false
+            player?.onSurfaceDestroyed()
         }
     }
 
@@ -308,100 +446,29 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         decor.addView(view, 0, params)
-
-        view.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) {
-                jniAttach(holder.surface)
-                jniSetString("force-window", "yes")
-            }
-
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                jniSetString("android-surface-size", "${width}x${height}")
-            }
-
-            override fun surfaceDestroyed(holder: SurfaceHolder) {
-                jniDetach()
-            }
-        })
+        view.holder.addCallback(surfaceCallback)
         surfaceView = view
     }
 
-    /** MpvPlayer.nativePlayer 是 Kotlin internal，用反射取字节码里的公开 getter。 */
-    private fun jni(): Any? {
-        val p = player ?: return null
-        return try {
-            p.javaClass.getMethod("getNativePlayer\$libmpv_android_release").invoke(p)
-        } catch (e: Throwable) {
-            null
+    /** 与 Rust 运行日志同目录同格式，native 崩溃前也能留下最后一步。 */
+    private fun log(level: String, message: String) {
+        try {
+            val zone = TimeZone.getTimeZone("Asia/Shanghai")
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).apply {
+                timeZone = zone
+            }.format(java.util.Date())
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply {
+                timeZone = zone
+            }.format(java.util.Date())
+            val dir = File(activity.applicationInfo.dataDir, "logs")
+            if (!dir.exists()) dir.mkdirs()
+            File(dir, "misatv-$date.log").appendText("$stamp [$level] [mpv] $message\n")
+            val cutoff = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+            dir.listFiles { f -> f.name.startsWith("misatv-") && f.name.endsWith(".log") }
+                ?.filter { it.lastModified() < cutoff }
+                ?.forEach { it.delete() }
+        } catch (_: Throwable) {
+            // 日志失败不能影响播放
         }
-    }
-
-    private fun jniCommand(parts: Array<String>) {
-        val target = jni() ?: return
-        val method = target.javaClass.getMethod(
-            "sendCommand",
-            arrayOf<String>()::class.java,
-        )
-        method.invoke(target, parts)
-    }
-
-    private fun jniSetString(key: String, value: String) {
-        val target = jni() ?: return
-        target.javaClass.getMethod(
-            "setPropertyString",
-            String::class.java,
-            String::class.java,
-        ).invoke(target, key, value)
-    }
-
-    private fun jniSetDouble(key: String, value: Double) {
-        val target = jni() ?: return
-        target.javaClass.getMethod(
-            "setPropertyDouble",
-            String::class.java,
-            java.lang.Double.TYPE,
-        ).invoke(target, key, value)
-    }
-
-    private fun jniGetString(key: String, fallback: String): String {
-        val target = jni() ?: return fallback
-        return try {
-            (target.javaClass.getMethod("getPropertyString", String::class.java)
-                .invoke(target, key) as? String) ?: fallback
-        } catch (e: Throwable) { fallback }
-    }
-
-    private fun jniGetDouble(key: String, fallback: Double): Double {
-        val target = jni() ?: return fallback
-        return try {
-            (target.javaClass.getMethod("getPropertyDouble", String::class.java)
-                .invoke(target, key) as? Number)?.toDouble() ?: fallback
-        } catch (e: Throwable) { fallback }
-    }
-
-    private fun jniGetInt(key: String, fallback: Int): Int {
-        val target = jni() ?: return fallback
-        return try {
-            (target.javaClass.getMethod("getPropertyInt", String::class.java)
-                .invoke(target, key) as? Number)?.toInt() ?: fallback
-        } catch (e: Throwable) { fallback }
-    }
-
-    private fun jniGetBool(key: String, fallback: Boolean): Boolean {
-        val target = jni() ?: return fallback
-        return try {
-            (target.javaClass.getMethod("getPropertyBoolean", String::class.java)
-                .invoke(target, key) as? Boolean) ?: fallback
-        } catch (e: Throwable) { fallback }
-    }
-
-    private fun jniAttach(surface: Surface) {
-        val target = jni() ?: return
-        target.javaClass.getMethod("attachSurface", Surface::class.java).invoke(target, surface)
-    }
-
-    private fun jniDetach() {
-        val target = jni() ?: return
-        target.javaClass.getMethod("detachSurface").invoke(target)
     }
 }
