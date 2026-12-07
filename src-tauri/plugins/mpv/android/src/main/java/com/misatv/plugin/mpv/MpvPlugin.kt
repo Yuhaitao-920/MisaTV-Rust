@@ -163,6 +163,13 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                 // 不能拉伸铺满：keepaspect + 居中对齐，黑边 letterbox。
                 // 对齐上游 _videoView 的 PlayerFit.contain（Center + AspectRatio）。
                 checkResult("keepaspect", p.setProperty("keepaspect", "yes"))
+                // 夸克网盘 /chunk 分片流（video/x-iso）在 MediaCodec 硬解下会反复
+                // VideoReconfig / PlaybackRestart，time-pos 卡在 0（见 2026-12-07 日志）。
+                // 改用软解 + 更大缓冲，避免硬解重建死循环；软解对这类分片流更稳。
+                checkResult("hwdec", p.setProperty("hwdec", "no"))
+                checkResult("cache-pause", p.setProperty("cache-pause", "no"))
+                checkResult("cache-secs", p.setProperty("cache-secs", "8"))
+                checkResult("demuxer-max-bytes", p.setProperty("demuxer-max-bytes", "32MiB"))
                 // video-align-x/y 默认即 0（居中），mpv 会按源比例 letterbox，
                 // 竖屏视频在宽屏上自然居中留黑边，无需写入数值属性（避免格式错误）。
                 // 不覆盖视频比例：video-aspect-override 保持默认 no（用源比例）。

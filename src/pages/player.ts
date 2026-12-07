@@ -196,6 +196,10 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   let lastPos = 0;
   let controlsTimer = 0;
   let started = false;
+  // 卡死看门狗：夸克 /chunk 流偶发 demuxer 读不出索引，time-pos 一直 0。
+  // 对齐上游「读不出索引→换源重取」，自动重新取流一次，且只重试一次避免死循环。
+  let watchdogStart = 0;
+  let watchdogRetried = false;
   const danmaku = new DanmakuLayer(canvas, s.danmakuSize, s.danmakuOpacity);
 
   const setPlayingIcon = () => {
@@ -397,22 +401,17 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     catch { toast('截图失败'); }
   });
 
-  // 全屏按钮：对齐上游 _toggleFullscreen —— 切换沉浸式全屏（隐藏控制条/系统栏），
-  // 不再在播放中切换 Activity 方向。之前把它当「横竖屏切换」，点一下就切竖屏，
-  // 触发 SurfaceView 销毁重建；若恢复不当即表现为「全屏后竖屏播放卡死」。
-  // 方向切换改由「设置」面板里的明确选项提供，避免误触。
+  // 全屏按钮：对齐上游「竖屏全屏 / 横屏全屏」——点一下切换横竖屏。
+  // 用户明确要求此按钮用于竖屏播放（短剧）；Kotlin 层切换方向后会重新 setMediaSource
+  // 并 seek 回原进度，画面保持竖屏视频原始比例居中（keepaspect letterbox）。
   const fsBtn = root.querySelector<HTMLButtonElement>('#btn-fullscreen')!;
-  let immersive = true;
+  let portrait = false;
   fsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    immersive = !immersive;
-    page.classList.toggle('player-page--chrome', !immersive);
-    setLabel(fsBtn, immersive ? '全屏' : '退出全屏');
-    fsBtn.title = immersive ? '全屏' : '显示控制条';
-    if (immersive) hideControls();
-    else showControls();
-    window.setTimeout(() => danmaku.resize(), 300);
-    toast(immersive ? '已全屏' : '已显示控制条');
+    portrait = !portrait;
+    setLabel(fsBtn, portrait ? '横屏' : '竖屏');
+    fsBtn.title = portrait ? '切横屏' : '切竖屏';
+    toggleOrientation(portrait);
   });
 
   // 方向切换（竖屏看剧）：上游 _applyAndroidOrientation 的入口，收进设置面板，
@@ -526,6 +525,16 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
       timeEl.textContent = fmt(lastPos);
       totalEl.textContent = fmt(duration);
 
+      // 卡死看门狗：起播后 8 秒内进度仍为 0、且未暂停（排除用户主动暂停），
+      // 判定 demuxer 未读出索引 → 自动重新取流一次。只重试一次，避免死循环。
+      if (started && !watchdogRetried && watchdogStart > 0 && !st.paused
+          && lastPos < 0.2 && Date.now() - watchdogStart > 8000) {
+        watchdogRetried = true;
+        toast('取流卡住，正在重新加载…');
+        void mpv.loadFile(ctx.url, ctx.headers).catch(() => {});
+        watchdogStart = Date.now();
+      }
+
       // 进度记忆
       if (s.progressMemory && ctx.vod && started && lastPos > 3) {
         await recordHistory(ctx.vod, ratio);
@@ -569,6 +578,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     if (loadable) {
       await mpv.loadFile(ctx.url, ctx.headers).catch(() => {});
       started = true;
+      watchdogStart = Date.now();
     }
     // 默认即 mpv 原生比例，无需主动设置 video-aspect-override；
     // 该属性在部分 libmpv 构建上对 "no" 会报 ErrorPropertyFormat 并触发 VideoReconfig。
