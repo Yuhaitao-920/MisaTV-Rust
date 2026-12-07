@@ -7,8 +7,8 @@ use crate::{
 };
 
 #[command]
-pub(crate) fn create<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<()> {
-    app.mpv().create(payload)
+pub(crate) fn create<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<()> {
+    app.mpv().create(payload.unwrap_or_default())
 }
 
 #[command]
@@ -17,13 +17,13 @@ pub(crate) fn load_file<R: Runtime>(app: AppHandle<R>, payload: LoadFileRequest)
 }
 
 #[command]
-pub(crate) fn play<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<()> {
-    app.mpv().play(payload)
+pub(crate) fn play<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<()> {
+    app.mpv().play(payload.unwrap_or_default())
 }
 
 #[command]
-pub(crate) fn pause<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<()> {
-    app.mpv().pause(payload)
+pub(crate) fn pause<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<()> {
+    app.mpv().pause(payload.unwrap_or_default())
 }
 
 #[command]
@@ -42,13 +42,13 @@ pub(crate) fn set_volume<R: Runtime>(app: AppHandle<R>, payload: SetVolumeReques
 }
 
 #[command]
-pub(crate) fn destroy<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<()> {
-    app.mpv().destroy(payload)
+pub(crate) fn destroy<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<()> {
+    app.mpv().destroy(payload.unwrap_or_default())
 }
 
 #[command]
-pub(crate) fn get_state<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<PlaybackState> {
-    app.mpv().get_state(payload)
+pub(crate) fn get_state<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<PlaybackState> {
+    app.mpv().get_state(payload.unwrap_or_default())
 }
 
 #[command]
@@ -68,8 +68,8 @@ pub(crate) fn set_property<R: Runtime>(
 }
 
 #[command]
-pub(crate) fn tracks<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<TracksResult> {
-    app.mpv().tracks(payload)
+pub(crate) fn tracks<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<TracksResult> {
+    app.mpv().tracks(payload.unwrap_or_default())
 }
 
 #[command]
@@ -90,6 +90,6 @@ pub(crate) fn add_subtitle<R: Runtime>(
 }
 
 #[command]
-pub(crate) fn screenshot<R: Runtime>(app: AppHandle<R>, payload: EmptyRequest) -> Result<ScreenshotResult> {
-    app.mpv().screenshot(payload)
+pub(crate) fn screenshot<R: Runtime>(app: AppHandle<R>, payload: Option<EmptyRequest>) -> Result<ScreenshotResult> {
+    app.mpv().screenshot(payload.unwrap_or_default())
 }
