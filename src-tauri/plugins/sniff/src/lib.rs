@@ -33,7 +33,7 @@ impl<R: Runtime, T: Manager<R>> SniffExt<R> for T {
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("sniff")
-        .invoke_handler(tauri::generate_handler![commands::sniff])
+        .invoke_handler(tauri::generate_handler![commands::sniff, commands::drive_login])
         .setup(|app, api| {
             #[cfg(mobile)]
             let sniff = mobile::init(app, api)?;

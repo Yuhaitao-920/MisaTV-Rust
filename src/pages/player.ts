@@ -46,33 +46,46 @@ export function renderPlayer(ctx: PlayerContext): string {
         <span class="player-top__actions">
           <button class="icon-btn" id="btn-pin" title="置顶">${icons.pin}</button>
           <button class="icon-btn" id="btn-cast" title="投屏">${icons.cast}</button>
-          <button class="icon-btn" id="btn-subtitle" title="字幕">${icons.subtitle}</button>
-          <button class="icon-btn" id="btn-episodes" title="选集">${icons.list}</button>
+          <button class="icon-btn" id="btn-episodes" title="播放列表">${icons.list}</button>
           <button class="icon-btn" data-player-back title="退出播放">${icons.power}</button>
         </span>
       </div>
 
       <div class="player-center" id="player-center">
-        <button class="player-big-btn" id="btn-big-play">${icons.play}</button>
+        <button class="player-round" id="btn-back10" title="上一集">${icons.prev}</button>
+        <button class="player-round player-round--main" id="btn-big-play">${icons.play}</button>
+        <button class="player-round" id="btn-forward10" title="下一集">${icons.next}</button>
       </div>
 
       <div class="player-controls" id="player-controls">
-        <div class="player-progress" id="player-progress">
-          <div class="player-progress__buffer" id="player-progress-buffer"></div>
-          <div class="player-progress__fill" id="player-progress-fill"></div>
-          <div class="player-progress__thumb" id="player-progress-thumb"></div>
+        <div class="player-progress-row">
+          <span class="player-time" id="player-time">0:00</span>
+          <div class="player-progress" id="player-progress">
+            <div class="player-progress__buffer" id="player-progress-buffer"></div>
+            <div class="player-progress__fill" id="player-progress-fill"></div>
+            <div class="player-progress__thumb" id="player-progress-thumb"></div>
+          </div>
+          <span class="player-time" id="player-time-total">0:00</span>
         </div>
         <div class="player-row">
-          <button class="icon-btn" id="btn-play">${icons.play}</button>
-          <button class="icon-btn" id="btn-back10" title="后退10秒">«</button>
-          <button class="icon-btn" id="btn-forward10" title="前进10秒">»</button>
-          <span class="player-time" id="player-time">00:00 / 00:00</span>
-          <span style="flex:1"></span>
-          <button class="icon-btn player-text-btn" id="btn-track">轨道</button>
-          <button class="icon-btn player-text-btn" id="btn-danmaku">${settings.danmakuEnabled ? '弹幕开' : '弹幕关'}</button>
-          <button class="icon-btn" id="btn-rate">${settings.defaultRate.toFixed(2).replace(/0$/, '')}×</button>
-          <button class="icon-btn player-text-btn" id="btn-aspect">${esc(settings.aspectRatio)}</button>
-          <button class="icon-btn player-text-btn" id="btn-fullscreen">全屏</button>
+          <div class="player-row__left">
+            <button class="icon-btn" id="btn-prev" title="上一集">${icons.prev}</button>
+            <button class="icon-btn" id="btn-play">${icons.play}</button>
+            <button class="icon-btn" id="btn-next" title="下一集">${icons.next}</button>
+            <button class="icon-btn" id="btn-refresh" title="重新取流">${icons.refresh}</button>
+            <button class="icon-btn" id="btn-volume-toggle" title="音量">${icons.volume}</button>
+          </div>
+          <div class="player-row__right">
+            <button class="icon-btn player-text-btn" id="btn-danmaku">${settings.danmakuEnabled ? '弹幕' : '弹幕'}</button>
+            <button class="icon-btn player-text-btn" id="btn-subtitle" title="字幕 / 轨道">字幕</button>
+            <button class="icon-btn player-text-btn" id="btn-skip">跳过</button>
+            <button class="icon-btn player-text-btn" id="btn-detail">详情</button>
+            <button class="icon-btn" id="btn-track" title="轨道选择">${icons.subtitle}</button>
+            <button class="icon-btn" id="btn-aspect" title="画面比例">${icons.tune}</button>
+            <button class="icon-btn" id="btn-settings" title="播放设置">${icons.tune}</button>
+            <button class="icon-btn" id="btn-rate" title="倍速">${settings.defaultRate.toFixed(2).replace(/0$/, '')}×</button>
+            <button class="icon-btn" id="btn-fullscreen" title="全屏">${icons.fullscreen}</button>
+          </div>
         </div>
         ${episodes.length ? `<div class="player-episodes" id="player-episodes">${episodes
           .map((e, i) => `<button class="episode" data-ep="${i}" title="${esc(e.name)}">${i + 1}</button>`)
@@ -153,6 +166,7 @@ class DanmakuLayer {
 export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   const { onBack } = ctx;
   const s = ctx.settings ?? defaultSettings;
+  const episodes = ctx.episodes ?? [];
   const page = root.querySelector<HTMLElement>('#page-player')!;
   const surface = root.querySelector<HTMLElement>('#player-surface')!;
   const playBtn = root.querySelector<HTMLButtonElement>('#btn-play')!;
@@ -160,6 +174,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   const fill = root.querySelector<HTMLElement>('#player-progress-fill')!;
   const thumb = root.querySelector<HTMLElement>('#player-progress-thumb')!;
   const timeEl = root.querySelector<HTMLElement>('#player-time')!;
+  const totalEl = root.querySelector<HTMLElement>('#player-time-total')!;
   const controls = root.querySelector<HTMLElement>('#player-controls')!;
   const top = root.querySelector<HTMLElement>('#player-top')!;
   const center = root.querySelector<HTMLElement>('#player-center')!;
@@ -189,7 +204,6 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     const icon = playing ? icons.pause : icons.play;
     playBtn.innerHTML = icon;
     bigPlay.innerHTML = icon;
-    bigPlay.style.display = playing ? 'none' : 'flex';
   };
 
   const showControls = () => {
@@ -229,11 +243,50 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     mpv.seek(seconds).catch(() => {});
     toast(seconds < 0 ? '« 10 秒' : '» 10 秒');
   };
-  root.querySelector('#btn-back10')?.addEventListener('click', (e) => {
-    e.stopPropagation(); seekBy(-10);
+  let currentEpisode = 0;
+  const switchEpisode = (delta: number) => {
+    const target = currentEpisode + delta;
+    if (target < 0 || target >= episodes.length) { toast(delta < 0 ? '已经是第一集' : '已经是最后一集'); return; }
+    currentEpisode = target;
+    ctx.onPlayNext?.(target);
+  };
+  root.querySelector('#btn-back10')?.addEventListener('click', (e) => { e.stopPropagation(); switchEpisode(-1); });
+  root.querySelector('#btn-forward10')?.addEventListener('click', (e) => { e.stopPropagation(); switchEpisode(1); });
+  root.querySelector('#btn-prev')?.addEventListener('click', (e) => { e.stopPropagation(); switchEpisode(-1); });
+  root.querySelector('#btn-next')?.addEventListener('click', (e) => { e.stopPropagation(); switchEpisode(1); });
+  root.querySelectorAll<HTMLButtonElement>('[data-ep]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      currentEpisode = Number(btn.dataset.ep ?? 0);
+      ctx.onPlayNext?.(currentEpisode);
+    });
   });
-  root.querySelector('#btn-forward10')?.addEventListener('click', (e) => {
-    e.stopPropagation(); seekBy(10);
+  root.querySelector('#btn-refresh')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!ctx.url) { toast('暂无可播放内容'); return; }
+    mpv.loadFile(ctx.url, ctx.headers).then(() => toast('已重新取流')).catch(() => toast('重新取流失败'));
+  });
+  root.querySelector('#btn-volume-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    volumeBox.style.display = volumeBox.style.display === 'flex' ? 'none' : 'flex';
+  });
+  root.querySelector('#btn-detail')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sheet.innerHTML = `
+      <div class="player-sheet__head">播放详情 <button data-sheet-close>✕</button></div>
+      <div class="setting-item"><span class="setting-item__label">片名</span><span class="setting-item__value">${esc(ctx.title)}</span></div>
+      <div class="setting-item"><span class="setting-item__label">当前集</span><span class="setting-item__value">${esc(episodes[currentEpisode]?.name ?? '正片')}</span></div>
+      <div class="setting-item"><span class="setting-item__label">时长</span><span class="setting-item__value">${fmt(duration)}</span></div>`;
+    sheet.style.display = 'block';
+    sheet.querySelector('[data-sheet-close]')?.addEventListener('click', () => { sheet.style.display = 'none'; });
+  });
+  root.querySelector('#btn-settings')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    trackBtn.click();
+  });
+  root.querySelector('#btn-skip')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toast('跳过片头尾：在播放设置中调整');
   });
 
   // 倍速
@@ -335,7 +388,8 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     lastPos = target;
     fill.style.width = `${ratio * 100}%`;
     thumb.style.left = `${ratio * 100}%`;
-    timeEl.textContent = `${fmt(target)} / ${fmt(duration)}`;
+    timeEl.textContent = fmt(target);
+    totalEl.textContent = fmt(duration);
   };
   progress.addEventListener('pointerdown', (e) => { seeking = true; seekToRatio(e.clientX); });
   window.addEventListener('pointermove', (e) => { if (seeking) seekToRatio(e.clientX); });
@@ -385,7 +439,8 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
       const ratio = duration ? Math.min(1, lastPos / duration) : 0;
       fill.style.width = `${ratio * 100}%`;
       thumb.style.left = `${ratio * 100}%`;
-      timeEl.textContent = `${fmt(lastPos)} / ${fmt(duration)}`;
+      timeEl.textContent = fmt(lastPos);
+      totalEl.textContent = fmt(duration);
 
       // 进度记忆
       if (s.progressMemory && ctx.vod && started && lastPos > 3) {

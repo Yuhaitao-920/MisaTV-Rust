@@ -30,4 +30,10 @@ impl<R: Runtime> Sniff<R> {
             .run_mobile_plugin("sniff", payload)
             .map_err(Into::into)
     }
+
+    pub fn drive_login(&self, payload: DriveLoginArgs) -> Result<DriveLoginResult> {
+        self.0
+            .run_mobile_plugin("drive_login", payload)
+            .map_err(Into::into)
+    }
 }

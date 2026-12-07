@@ -29,6 +29,8 @@ import app.tauri.plugin.Plugin
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 @InvokeArg
@@ -37,6 +39,18 @@ class SniffArgs {
     var headers: Map<String, String> = emptyMap()
     var click: String = ""
     var timeoutMs: Int = 20000
+}
+
+@InvokeArg
+class DriveLoginArgs {
+    lateinit var provider: String
+    lateinit var loginUrl: String
+    var authCookies: List<String> = emptyList()
+    var cookieScopes: List<String> = emptyList()
+    var checkUrl: String = ""
+    var checkReferer: String = ""
+    var hint: String = ""
+    var timeoutMs: Int = 180000
 }
 
 /**
@@ -73,6 +87,42 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * 对齐上游 drive_web_login_dialog：在应用内打开网盘官方登录页（页面自带二维码），
+     * 扫完码后从 CookieManager 取会话 Cookie，并用官方 member/info 接口确认登录态。
+     */
+    @Command
+    fun drive_login(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(DriveLoginArgs::class.java)
+        } catch (e: Exception) {
+            respondLogin(invoke, false, error = "登录参数无效: ${e.message ?: e.javaClass.simpleName}")
+            return
+        }
+        activity.runOnUiThread {
+            try {
+                LoginSession(invoke, args).start()
+            } catch (e: Exception) {
+                respondLogin(invoke, false, error = "启动登录窗口失败: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun respondLogin(
+        invoke: Invoke,
+        ok: Boolean,
+        cookie: String = "",
+        nickname: String = "",
+        error: String = "",
+    ) {
+        val obj = JSObject()
+        obj.put("ok", ok)
+        obj.put("cookie", cookie)
+        obj.put("nickname", nickname)
+        obj.put("error", error)
+        invoke.resolve(obj)
+    }
+
     private fun respond(
         invoke: Invoke,
         ok: Boolean,
@@ -90,6 +140,142 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
         for ((k, v) in headers) hs.put(k, v)
         obj.put("headers", hs)
         invoke.resolve(obj)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private inner class LoginSession(private val invoke: Invoke, private val args: DriveLoginArgs) {
+        private var dialog: Dialog? = null
+        private var done = false
+        private val scopes: List<String> = args.cookieScopes.ifEmpty {
+            listOf(args.loginUrl.substringBefore('/', args.loginUrl.indexOf("//") + 2))
+        }
+
+        private fun collectCookies(): String {
+            val manager = CookieManager.getInstance()
+            val merged = LinkedHashMap<String, String>()
+            for (scope in scopes) {
+                val raw = manager.getCookie(scope).orEmpty()
+                for (part in raw.split(';')) {
+                    val eq = part.indexOf('=')
+                    if (eq <= 0) continue
+                    val key = part.substring(0, eq).trim()
+                    val value = part.substring(eq + 1).trim()
+                    if (key.isNotEmpty() && value.isNotEmpty()) merged[key] = value
+                }
+            }
+            return merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        }
+
+        /** 上游 refresh*Session 的等价实现：官方 member/info 返回 code=0 才算登录态。 */
+        private fun validate(cookie: String): Boolean {
+            if (args.checkUrl.isEmpty()) return true
+            return try {
+                val connection = URL(args.checkUrl).openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
+                connection.setRequestProperty("User-Agent", DESKTOP_UA)
+                connection.setRequestProperty("Referer", args.checkReferer.ifEmpty { args.loginUrl })
+                connection.setRequestProperty("Cookie", cookie)
+                val code = connection.responseCode
+                val text = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val json = JSONObject(text)
+                code == 200 && (json.optInt("code", -1) == 0 || json.optJSONObject("data") != null)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun finish(ok: Boolean, cookie: String = "", error: String = "") {
+            if (done) return
+            done = true
+            handler.removeCallbacksAndMessages(null)
+            try { dialog?.dismiss() } catch (_: Exception) {}
+            respondLogin(invoke, ok, cookie, "", error)
+        }
+
+        private val poll = object : Runnable {
+            override fun run() {
+                if (done) return
+                val cookie = collectCookies()
+                val names = args.authCookies
+                val hasAll = names.isEmpty() || names.all { name ->
+                    cookie.split(';').any { it.trim().startsWith("$name=") }
+                }
+                if (hasAll && cookie.isNotEmpty()) {
+                    Thread {
+                        val valid = validate(cookie)
+                        activity.runOnUiThread {
+                            if (valid) finish(true, cookie) else scheduleNext()
+                        }
+                    }.start()
+                } else {
+                    scheduleNext()
+                }
+            }
+        }
+
+        private fun scheduleNext() {
+            if (done) return
+            handler.postDelayed(poll, 1500)
+        }
+
+        fun start() {
+            val hint = TextView(activity).apply {
+                text = args.hint.ifEmpty { "请用${args.provider} App 扫码登录，登录成功后会自动继续播放" }
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                setPadding(16, 12, 16, 8)
+            }
+            val web = WebView(activity).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
+                settings.userAgentString = DESKTOP_UA
+                CookieManager.getInstance().setAcceptCookie(true)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        scheduleNext()
+                    }
+                }
+            }
+            val buttons = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            val cancel = Button(activity).apply { text = "取消" }
+            val save = Button(activity).apply { text = "登录完成后保存" }
+            cancel.setOnClickListener { finish(false, error = "用户取消") }
+            save.setOnClickListener {
+                val cookie = collectCookies()
+                if (cookie.isEmpty()) { finish(false, error = "没有拿到登录 Cookie"); return@setOnClickListener }
+                Thread {
+                    val valid = validate(cookie)
+                    activity.runOnUiThread {
+                        if (valid) finish(true, cookie) else finish(false, error = "登录态校验失败，请重新扫码")
+                    }
+                }.start()
+            }
+            buttons.addView(cancel, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            buttons.addView(save, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val root = android.widget.LinearLayout(activity).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setBackgroundColor(Color.rgb(18, 20, 18))
+                addView(hint)
+                addView(web, android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                addView(buttons)
+            }
+            dialog = Dialog(activity).apply {
+                setContentView(root)
+                setCancelable(false)
+                setOnDismissListener { if (!done) finish(false, error = "登录窗口关闭") }
+                show()
+            }
+            web.loadUrl(args.loginUrl)
+            handler.postDelayed({ finish(false, error = "扫码登录超时") }, args.timeoutMs.toLong())
+        }
     }
 
     private inner class Session(private val invoke: Invoke, private val args: SniffArgs) {

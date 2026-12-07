@@ -28,6 +28,14 @@ export const icons = {
   list: wrap('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>'),
   power: wrap('<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>'),
   chevron: wrap('<path d="m9 5 7 7-7 7"/>'),
+  prev: wrap('<path d="M18 5v14L8 12z" fill="currentColor" stroke="none"/><path d="M5 5v14"/>'),
+  next: wrap('<path d="M6 5v14l10-7z" fill="currentColor" stroke="none"/><path d="M19 5v14"/>'),
+  volume: wrap('<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/><path d="M17 9a4 4 0 0 1 0 6"/>'),
+  fullscreen: wrap('<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>'),
+  tune: wrap('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  danmaku: wrap('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/>'),
+  details: wrap('<path d="M5 20V10M12 20V4M19 20v-7"/>'),
+  speed: wrap('<path d="M12 14l4-4"/><circle cx="12" cy="14" r="8"/><path d="M12 4v2M20 12h2M4 12H2M18 6l1.5-1.5"/>'),
 } as const;
 
 export type IconName = keyof typeof icons;

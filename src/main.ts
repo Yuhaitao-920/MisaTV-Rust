@@ -17,6 +17,8 @@ import {
   recordSearch,
   resolveParse,
   resolvePlay,
+  driveHint,
+  promptDriveLogin,
   toggleFavorite,
   type AppSettings,
   type Vod,
@@ -800,7 +802,7 @@ function isDirectUrl(url: string): boolean {
  * VIP flags 与 parse=1 的线路都会进入解析引擎；解析失败保留原地址，
  * 避免点播完全无反应。
  */
-async function enterPlayer(title: string, url: string) {
+async function enterPlayer(title: string, url: string, allowLogin = true) {
   currentTitle = title;
   // 不要把选集里的原始 ID（例如夸克分享 token）当成播放地址。
   // 只有经过蜘蛛/解析确认的可播放 URL 才允许进入播放器。
@@ -828,6 +830,16 @@ async function enterPlayer(title: string, url: string) {
   }
 
   if (!play.url) {
+    // 对齐上游 _openEpisode：线路缺网盘凭据时直接弹扫码，成功后自动重试一次。
+    const hint = driveHint(`${flag} ${play.message} ${resolveError}`);
+    if (allowLogin && hint) {
+      showToast('正在打开网盘扫码登录…');
+      const ready = await promptDriveLogin(hint, play.message || resolveError);
+      if (ready) {
+        await enterPlayer(title, url, false);
+        return;
+      }
+    }
     showToast(resolveError || play.message || '没有可用的播放地址，请检查网盘登录或换一条线路');
     return;
   }

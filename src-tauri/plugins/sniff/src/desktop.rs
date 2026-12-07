@@ -9,6 +9,10 @@ impl<R: Runtime> Sniff<R> {
     pub fn sniff(&self, _payload: SniffArgs) -> Result<SniffResult> {
         Err(Error::Unavailable)
     }
+
+    pub fn drive_login(&self, _payload: DriveLoginArgs) -> Result<DriveLoginResult> {
+        Err(Error::Unavailable)
+    }
 }
 
 pub fn init<R: Runtime, C: DeserializeOwned>(

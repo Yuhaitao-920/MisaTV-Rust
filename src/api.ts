@@ -532,6 +532,80 @@ export async function saveNetdisk(account: NetdiskAccount): Promise<void> {
 export async function netdiskResolve(provider: string, shareUrl: string, cookie: string): Promise<ShareFile[]> {
   return invoke<ShareFile[]>('netdisk_resolve', { provider, shareUrl, cookie });
 }
+
+/** 对齐上游 drive_web_login_dialog：播放缺凭据时直接弹出官方扫码登录页。 */
+interface DriveLoginConfig {
+  provider: string;
+  loginUrl: string;
+  authCookies: string[];
+  cookieScopes: string[];
+  checkUrl: string;
+  checkReferer: string;
+  hint: string;
+}
+
+const DRIVE_LOGINS: Record<string, DriveLoginConfig> = {
+  quark: {
+    provider: 'quark',
+    loginUrl: 'https://pan.quark.cn/login',
+    authCookies: ['__puus', '__pus', '__puuk', '__pusd'],
+    cookieScopes: ['https://pan.quark.cn', 'https://drive-pc.quark.cn'],
+    checkUrl: 'https://drive-pc.quark.cn/1/clouddrive/member?pr=ucpro&fr=pc&uc_param_str=&fetch_subscribe=true&_ch=home&fetch_identity=true',
+    checkReferer: 'https://pan.quark.cn/',
+    hint: '请用夸克网盘 App 扫码登录，成功后自动继续播放',
+  },
+  uc: {
+    provider: 'uc',
+    loginUrl: 'https://drive.uc.cn/',
+    authCookies: ['PUVID', '__puus', '__pus', 'drive_uc'],
+    cookieScopes: ['https://drive.uc.cn', 'https://pc-api.uc.cn', 'https://fast.uc.cn'],
+    checkUrl: 'https://pc-api.uc.cn/1/clouddrive/member?entry=ft&fr=pc&pr=UCBrowser&fetch_subscribe=true&_ch=home',
+    checkReferer: 'https://drive.uc.cn/',
+    hint: '页面中切换「微信扫码 / UC扫码」，登录成功后自动继续播放',
+  },
+  baidu: {
+    provider: 'baidu',
+    loginUrl: 'https://passport.baidu.com/v2/?login&tpl=netdisk&u=https%3A%2F%2Fpan.baidu.com%2Fdisk%2Fhome',
+    authCookies: ['BDUSS'],
+    cookieScopes: ['https://pan.baidu.com', 'https://passport.baidu.com'],
+    checkUrl: 'https://pan.baidu.com/api/gettemplatevariable?fields=%5B%22bdstoken%22%2C%22uk%22%5D&channel=chunlei&web=1&app_id=250528&clienttype=0',
+    checkReferer: 'https://pan.baidu.com/',
+    hint: '请用百度网盘 App 扫码登录，成功后自动继续播放',
+  },
+};
+
+/** 从线路名/错误消息识别需要登录的网盘，对齐上游 drive_line_hint.dart。 */
+export function driveHint(text: string): string | null {
+  const value = (text || '').trim();
+  if (!value) return null;
+  if (/quark|夸克/i.test(value)) return 'quark';
+  if (/baidu|百度/i.test(value)) return 'baidu';
+  if (/(^|[^a-z])uc([^a-z]|$)|优视/i.test(value)) return 'uc';
+  if (/^b\s*站|bilibili|(^|[^a-z])bili([^a-z]|$)|哔哩/i.test(value)) return 'bili';
+  if (/(^|[^0-9])115([^0-9]|$)/.test(value)) return '115';
+  if (/xunlei|thunder|迅雷/i.test(value)) return 'thunder';
+  if (/guangya|光鸭|光雅/i.test(value)) return 'guangya';
+  return null;
+}
+
+/** 返回 true 表示已经具备凭据，可以继续播放。 */
+export async function promptDriveLogin(provider: string, message = ''): Promise<boolean> {
+  // 哔哩的 Cookie 只是可选增强，不能弹窗拦住播放。
+  if (provider === 'bili') return true;
+  const config = DRIVE_LOGINS[provider];
+  if (!config) return false;
+  const result = await invoke<{ ok: boolean; cookie: string; nickname: string; error: string }>(
+    'plugin:sniff|drive_login',
+    { args: config },
+  );
+  if (!result?.ok || !result.cookie) return false;
+  await saveNetdisk({
+    provider,
+    cookie: result.cookie,
+    nickname: result.nickname || provider,
+  });
+  return true;
+}
 export async function webdavList(config: WebDavConfig, path?: string): Promise<WebDavEntry[]> {
   return invoke<WebDavEntry[]>('webdav_list', { config, path: path ?? null });
 }
