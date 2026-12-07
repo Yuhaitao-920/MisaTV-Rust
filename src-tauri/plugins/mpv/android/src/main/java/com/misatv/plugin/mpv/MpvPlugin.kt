@@ -605,11 +605,9 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                     resumeAfterSurface = false
                     log("INFO", "surfaceCreated: 方向切换恢复播放 seek=$pos")
                     doLoadFile(media!!.url, media.headers.orEmpty())
-                    // seek 需等媒体重新加载完成，延后到下一帧队列执行。
+                    // 恢复到切换前的播放进度。
                     if (pos > 0.5) {
-                        holder.surface?.post {
-                            player?.command(arrayOf<String?>("seek", pos.toString(), "absolute"))
-                        }
+                        player?.command(arrayOf<String?>("seek", pos.toString(), "absolute"))
                     }
                 }
                 pendingLoad != null -> {
