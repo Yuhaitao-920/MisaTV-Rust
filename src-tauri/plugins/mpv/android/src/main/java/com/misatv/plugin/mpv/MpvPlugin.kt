@@ -84,6 +84,12 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     private var surfaceView: SurfaceView? = null
     private var surfaceReady = false
     private var pendingLoad: LoadFileArgs? = null
+    // 方向切换会销毁并重建 SurfaceView：记录当前媒体与进度，surface 恢复后
+    // 自动重新 setMediaSource 并 seek 回去，否则 mpv 的 vo 挂在旧 surface 上，
+    // 表现为反复 VideoReconfig、time-pos 永远停在 0（播放器卡死）。
+    private var currentMedia: LoadFileArgs? = null
+    private var resumeAfterSurface = false
+    private var resumePos = 0.0
     private val props = ConcurrentHashMap<String, Any>()
 
     override fun load(webView: WebView) {
@@ -231,6 +237,9 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
             log("ERROR", "loadFile: empty url")
             return
         }
+        // 记住当前媒体，供方向切换后 surface 重建时恢复播放。
+        currentMedia = LoadFileArgs().apply { this.url = cleanUrl; this.headers = headers }
+        resumeAfterSurface = false
         if (headers.isNotEmpty()) {
             val headerString = headers.entries.joinToString("\r\n") { (k, v) ->
                 "${sanitize(k)}: ${sanitize(v)}"
@@ -327,6 +336,12 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
     fun setOrientation(invoke: Invoke) {
         val args = invoke.parseArgs(OrientationArgs::class.java)
         try {
+            // 切换方向前记录播放进度；surface 重建后据此恢复，避免卡在 0。
+            if (currentMedia != null) {
+                resumePos = (nativeProperty("time-pos") as? Double) ?: 0.0
+                resumeAfterSurface = true
+                log("INFO", "setOrientation: 记录恢复进度 resumePos=$resumePos")
+            }
             activity.requestedOrientation = if (args.portrait) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             } else {
@@ -369,6 +384,9 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
             surfaceView = null
             surfaceReady = false
             pendingLoad = null
+            currentMedia = null
+            resumeAfterSurface = false
+            resumePos = 0.0
             p?.onSurfaceDestroyed()
             p?.release()
             player = null
@@ -568,8 +586,28 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
             log("INFO", "surfaceCreated")
             player?.onSurfaceCreated(holder.surface)
             surfaceReady = true
-            pendingLoad?.let { doLoadFile(it.url, it.headers.orEmpty()) }
-            pendingLoad = null
+            val media = currentMedia
+            val needResume = resumeAfterSurface && media != null
+            when {
+                // 方向切换后重建：重新 setMediaSource 并 seek 回原进度，
+                // 否则 mpv 的 vo 仍绑定在已销毁的旧 surface，画面卡在 0。
+                needResume -> {
+                    val pos = resumePos
+                    resumeAfterSurface = false
+                    log("INFO", "surfaceCreated: 方向切换恢复播放 seek=$pos")
+                    doLoadFile(media!!.url, media.headers.orEmpty())
+                    // seek 需等媒体重新加载完成，延后到下一帧队列执行。
+                    if (pos > 0.5) {
+                        holder.surface?.post {
+                            player?.command(arrayOf<String?>("seek", pos.toString(), "absolute"))
+                        }
+                    }
+                }
+                pendingLoad != null -> {
+                    doLoadFile(pendingLoad!!.url, pendingLoad!!.headers.orEmpty())
+                    pendingLoad = null
+                }
+            }
         }
 
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {

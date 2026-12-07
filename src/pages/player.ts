@@ -78,12 +78,9 @@ export function renderPlayer(ctx: PlayerContext): string {
           </div>
           <div class="player-row__right">
             <button class="icon-btn player-text-btn" id="btn-danmaku" title="弹幕">${icons.danmaku}<span class="player-text-btn__label">弹幕</span></button>
-            <button class="icon-btn player-text-btn" id="btn-subtitle" title="字幕 / 轨道">${icons.subtitle}<span class="player-text-btn__label">字幕</span></button>
             <button class="icon-btn player-text-btn" id="btn-skip" title="跳过片头尾">${icons.next}<span class="player-text-btn__label">跳过</span></button>
             <button class="icon-btn player-text-btn" id="btn-detail" title="播放详情">${icons.details}<span class="player-text-btn__label">详情</span></button>
-            <button class="icon-btn player-text-btn" id="btn-track" title="轨道选择">${icons.subtitle}<span class="player-text-btn__label">轨道</span></button>
-            <button class="icon-btn player-text-btn" id="btn-aspect" title="画面比例">${icons.tune}<span class="player-text-btn__label">比例</span></button>
-            <button class="icon-btn player-text-btn" id="btn-settings" title="播放设置">${icons.tune}<span class="player-text-btn__label">设置</span></button>
+            <button class="icon-btn player-text-btn" id="btn-settings" title="播放设置（画面比例 / 音轨 / 字幕）">${icons.tune}<span class="player-text-btn__label">设置</span></button>
             <button class="icon-btn player-text-btn" id="btn-rate" title="倍速">${icons.speed}<span class="player-text-btn__label">${settings.defaultRate.toFixed(2).replace(/0$/, '')}×</span></button>
             <button class="icon-btn player-text-btn" id="btn-fullscreen" title="全屏">${icons.fullscreen}<span class="player-text-btn__label">全屏</span></button>
           </div>
@@ -215,6 +212,11 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
       if (playing) { controls.style.opacity = '0'; top.style.opacity = '0'; }
     }, 3500);
   };
+  const hideControls = () => {
+    clearTimeout(controlsTimer);
+    controls.style.opacity = '0';
+    top.style.opacity = '0';
+  };
 
   const togglePlay = async () => {
     playing = !playing;
@@ -230,7 +232,8 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   });
   root.querySelector('#btn-pin')?.addEventListener('click', (e) => { e.stopPropagation(); toast('已置顶'); });
   root.querySelector('#btn-cast')?.addEventListener('click', (e) => { e.stopPropagation(); toast('投屏功能由系统播放器提供'); });
-  root.querySelector('#btn-subtitle')?.addEventListener('click', (e) => { e.stopPropagation(); trackBtn.click(); });
+  // 顶栏已移除字幕按钮（功能并入下方「设置」面板），保留兼容：若存在则打开设置面板。
+  root.querySelector('#btn-subtitle')?.addEventListener('click', (e) => { e.stopPropagation(); openPlaybackSettings(); });
   // 对齐上游 _showEpisodes：网格选集底部面板（120px 上限、44px 高），当前集高亮。
   const showEpisodes = () => {
     if (!episodes.length) { toast('暂无选集'); return; }
@@ -294,7 +297,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   });
   root.querySelector('#btn-settings')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    trackBtn.click();
+    void openPlaybackSettings();
   });
   root.querySelector('#btn-skip')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -313,23 +316,17 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     toast(`倍速 ${rate}×`);
   });
 
-  // 画面比例
+  // 画面比例（对齐上游：比例选项收进「播放设置」面板，不再单独占一个底部按钮）
   const aspects = ['默认', '16:9', '4:3', '填充', '裁剪'];
-  const aspectBtn = root.querySelector<HTMLButtonElement>('#btn-aspect')!;
   let aspect = s.aspectRatio;
   const applyAspect = () => {
+    // libmpv 的 video-aspect-override 接受 "no"/"16:9"/"4:3"/"auto"；
+    // 之前传空串会触发 ErrorPropertyFormat，"no" 才是官方「自动/默认」取值。
     const map: Record<string, string> = {
       '默认': 'no', '16:9': '16:9', '4:3': '4:3', '填充': 'auto', '裁剪': 'auto',
     };
     mpv.setProperty('video-aspect-override', map[aspect] ?? 'no').catch(() => {});
-    setLabel(aspectBtn, aspect);
   };
-  aspectBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    aspect = aspects[(aspects.indexOf(aspect) + 1) % aspects.length];
-    applyAspect();
-    toast(`画面比例 ${aspect}`);
-  });
 
   // 弹幕开关
   const dmBtn = root.querySelector<HTMLButtonElement>('#btn-danmaku')!;
@@ -343,23 +340,44 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   };
   dmBtn.addEventListener('click', (e) => { e.stopPropagation(); setDm(!dmOn); });
 
-  // 轨道选择面板
-  const trackBtn = root.querySelector<HTMLButtonElement>('#btn-track')!;
-  trackBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
+  // 播放设置面板：对齐上游 _showPlaybackSettings，把画面比例 / 音轨 / 字幕
+  // 合并进同一个入口，避免底部出现「字幕」「轨道」「比例」重复按钮。
+  const openPlaybackSettings = async () => {
     let tracks: TrackInfo[] = [];
     try { tracks = await mpv.tracks(); } catch { /* 预览态 */ }
     const audio = tracks.filter((t) => t.kind === 'audio');
     const sub = tracks.filter((t) => t.kind === 'sub');
+    const aspectRow = aspects
+      .map((a) => `<button class="setting-chip${a === aspect ? ' is-active' : ''}" data-aspect="${a}">${a}</button>`)
+      .join('');
     sheet.innerHTML = `
-      <div class="player-sheet__head">轨道选择 <button data-sheet-close>✕</button></div>
+      <div class="player-sheet__head">播放设置 <button data-sheet-close>✕</button></div>
+      <div class="panel__title">画面比例</div>
+      <div class="setting-chips">${aspectRow}</div>
       <div class="panel__title">音轨</div>
       ${audio.map((t) => `<div class="setting-item" data-aid="${t.id}"><span class="setting-item__label">${esc(t.title || t.lang || '音轨 ' + t.id)}</span><span class="setting-item__value">${t.selected ? '✓' : ''}</span></div>`).join('') || '<div class="empty">无音轨</div>'}
       <div class="panel__title">字幕</div>
       ${sub.map((t) => `<div class="setting-item" data-sid="${t.id}"><span class="setting-item__label">${esc(t.title || t.lang || '字幕 ' + t.id)}</span><span class="setting-item__value">${t.selected ? '✓' : ''}</span></div>`).join('') || '<div class="empty">无字幕轨，可在设置中加载外挂字幕</div>'}
+      <div class="panel__title">播放方向</div>
+      <div class="setting-chips">
+        <button class="setting-chip" data-orient="landscape">横屏</button>
+        <button class="setting-chip" data-orient="portrait">竖屏看剧</button>
+      </div>
     `;
     sheet.style.display = 'block';
     sheet.querySelector('[data-sheet-close]')?.addEventListener('click', () => { sheet.style.display = 'none'; });
+    sheet.querySelectorAll<HTMLElement>('[data-orient]').forEach((el) =>
+      el.addEventListener('click', () => {
+        sheet.style.display = 'none';
+        toggleOrientation(el.dataset.orient === 'portrait');
+      }));
+    sheet.querySelectorAll<HTMLElement>('[data-aspect]').forEach((el) =>
+      el.addEventListener('click', () => {
+        aspect = el.dataset.aspect ?? '默认';
+        applyAspect();
+        sheet.style.display = 'none';
+        toast(`画面比例 ${aspect}`);
+      }));
     sheet.querySelectorAll<HTMLElement>('[data-aid]').forEach((el) =>
       el.addEventListener('click', () => {
         mpv.selectTrack('aid', Number(el.dataset.aid)).catch(() => {});
@@ -370,7 +388,7 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
         mpv.selectTrack('sid', Number(el.dataset.sid)).catch(() => {});
         sheet.style.display = 'none'; toast('已切换字幕');
       }));
-  });
+  };
 
   // 截图
   root.querySelector('#btn-screenshot')?.addEventListener('click', async (e) => {
@@ -379,31 +397,34 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     catch { toast('截图失败'); }
   });
 
-  // 横竖屏切换：对齐上游 player_page.dart 的 _applyAndroidOrientation。
-  // 此前用 Web requestFullscreen()，Tauri Android WebView 不支持，按了没反应。
-  // 进入播放器已强制横屏沉浸，故按钮语义改为「横屏 ⇄ 竖屏」，由原生切换 Activity 方向。
+  // 全屏按钮：对齐上游 _toggleFullscreen —— 切换沉浸式全屏（隐藏控制条/系统栏），
+  // 不再在播放中切换 Activity 方向。之前把它当「横竖屏切换」，点一下就切竖屏，
+  // 触发 SurfaceView 销毁重建；若恢复不当即表现为「全屏后竖屏播放卡死」。
+  // 方向切换改由「设置」面板里的明确选项提供，避免误触。
   const fsBtn = root.querySelector<HTMLButtonElement>('#btn-fullscreen')!;
-  let portrait = false;
+  let immersive = true;
   fsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const next = !portrait;
-    // 命令名必须与 Kotlin @Command 方法 setOrientation 一致；之前 Rust 调
-    // setOrientation、Kotlin 注册 set_orientation，命令被原生拒掉且前端静默吞错。
-    mpv
-      .setOrientation(next)
-      .then(() => {
-        portrait = next;
-        fsBtn.title = portrait ? '横屏全屏' : '竖屏全屏';
-        const label = fsBtn.querySelector('.player-text-btn__label');
-        if (label) label.textContent = portrait ? '横屏' : '竖屏';
-        toast(portrait ? '已切换竖屏' : '已切换横屏全屏');
-        // 方向切换后画布尺寸变化，延迟重算弹幕/进度，避免坐标错位。
-        window.setTimeout(() => danmaku.resize(), 300);
-      })
-      .catch((err) => {
-        toast(`全屏切换失败：${String(err ?? '').slice(0, 80)}`);
-      });
+    immersive = !immersive;
+    page.classList.toggle('player-page--chrome', !immersive);
+    setLabel(fsBtn, immersive ? '全屏' : '退出全屏');
+    fsBtn.title = immersive ? '全屏' : '显示控制条';
+    if (immersive) hideControls();
+    else showControls();
+    window.setTimeout(() => danmaku.resize(), 300);
+    toast(immersive ? '已全屏' : '已显示控制条');
   });
+
+  // 方向切换（竖屏看剧）：上游 _applyAndroidOrientation 的入口，收进设置面板，
+  // 由用户明确选择，避免误触。切换后 Kotlin 层会重新加载并从原进度恢复。
+  const toggleOrientation = (portrait: boolean) => {
+    mpv.setOrientation(portrait)
+      .then(() => {
+        toast(portrait ? '已切竖屏播放' : '已切横屏播放');
+        window.setTimeout(() => danmaku.resize(), 500);
+      })
+      .catch((err) => toast(`方向切换失败：${String(err ?? '').slice(0, 80)}`));
+  };
 
   // 进度条拖拽
   const progress = root.querySelector<HTMLElement>('#player-progress')!;
@@ -549,7 +570,9 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
       await mpv.loadFile(ctx.url, ctx.headers).catch(() => {});
       started = true;
     }
-    applyAspect();
+    // 默认即 mpv 原生比例，无需主动设置 video-aspect-override；
+    // 该属性在部分 libmpv 构建上对 "no" 会报 ErrorPropertyFormat 并触发 VideoReconfig。
+    // 仅在用户从设置面板明确选择非默认比例时才调用（见 openPlaybackSettings）。
     await mpv.setRate(rate).catch(() => {});
     await mpv.setVolume(100).catch(() => {});
     setPlayingIcon();
