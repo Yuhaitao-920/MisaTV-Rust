@@ -27,6 +27,25 @@ pub struct AppState {
     /// 订阅附带的蜘蛛加固壳地址（TVBox spider 字段），供使用者部署
     #[serde(default)]
     pub spider_url: String,
+    /// 订阅的 parses[]：VIP / 网页解析接口，对齐上游 ParseService。
+    #[serde(default)]
+    pub parses: Vec<ParseConfig>,
+    /// 订阅的 flags[]：需要 VIP 解析的线路标记。
+    #[serde(default)]
+    pub flags: Vec<String>,
+}
+
+/// TVBox `parses[]` 中的一条解析接口。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParseConfig {
+    pub name: String,
+    pub url: String,
+    #[serde(default)]
+    pub ext: String,
+    /// 0=网页嗅探接口，1/2=JSON 接口，4=超级解析（跳过）。
+    #[serde(rename = "type", default)]
+    pub parse_type: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -137,6 +156,12 @@ pub struct SiteConfig {
     /// 是否可首页展示（indexs）
     #[serde(default)]
     pub indexs: bool,
+    /// 网页嗅探时用于点击确认按钮的选择器（`host;css selector`）。
+    #[serde(default)]
+    pub click: String,
+    /// CMS 播放地址模板，含 `{playUrl}` 时用剧集 id 替换。
+    #[serde(default, rename = "playUrl")]
+    pub play_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -227,6 +252,8 @@ impl Default for AppState {
             netdisks: Vec::new(),
             webdavs: Vec::new(),
             spider_url: String::new(),
+            parses: Vec::new(),
+            flags: Vec::new(),
         }
     }
 }
