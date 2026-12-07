@@ -17,6 +17,7 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import fr.nextv.libmpv.LibMpv
 import fr.nextv.libmpv.MpvConfiguration
 import fr.nextv.libmpv.MpvPlayer
 
@@ -65,12 +66,27 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
         webView.setBackgroundColor(Color.TRANSPARENT)
     }
 
+    /**
+     * libmpv-android 的示例在 Activity.init 里显式调用 LibMpv.initializeLibMpv()，
+     * 库本身不会自动加载 .so。漏掉这步时 MpvPlayer 构造会抛
+     * “No implementation found for LibMpv.createMpvHandle”。
+     *
+     * 先自行 System.loadLibrary 再调官方初始化：官方实现用 finally 无条件把
+     * initialized 置 true，一旦首次加载失败将无法重试；自己加载能拿到真实错误。
+     */
+    private fun ensureMpvNative() {
+        System.loadLibrary("mpv")
+        System.loadLibrary("mpv-android")
+        LibMpv.initializeLibMpv()
+    }
+
     @Command
     fun create(invoke: Invoke) {
         try {
             // 播放器以横屏呈现（对齐上游 MisaTV 播放体验）；退出时由 destroy 恢复。
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             if (player == null) {
+                ensureMpvNative()
                 val config = MpvConfiguration(
                     playerName = "misatv",
                     otherOptions = mapOf(
