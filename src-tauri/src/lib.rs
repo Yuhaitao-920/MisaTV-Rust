@@ -19,6 +19,9 @@ pub fn run() {
             app.manage(state::StateStore::load(dir.join("state.json")));
             app.manage(services::sync::SyncState::default());
             services::relay::start();
+            // 壳的 /chunk 响应带重复 Content-Length，mpv demuxer 会判 ErrorUnknownFormat；
+            // 本机流式代理规范化响应头后交给 mpv（对齐上游 LocalRelay）。
+            services::chunk_proxy::start();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

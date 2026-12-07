@@ -571,6 +571,12 @@ pub async fn resolve_play<R: tauri::Runtime>(
                 if !warmed {
                     log::warn!("/chunk 预热未成功，仍交给播放器尝试");
                 }
+                // 壳的首访响应会写两条相同的 Content-Length，ExoPlayer 能容忍，
+                // 但 mpv 的 HTTP demuxer 会判成 ErrorUnknownFormat。改走本机净化
+                // 代理：只保留一条 CL、规范化 Range/ContentType，流式转发不缓冲。
+                let proxied = services::chunk_proxy::proxy_url(&tuned);
+                log::info!("/chunk 交给净化代理: {tuned} -> {proxied}");
+                map.insert("url".into(), serde_json::json!(proxied));
             }
         }
     }

@@ -211,9 +211,25 @@ export async function fetchDetail(siteKey: string, id: string, fallback: Vod): P
   return invoke<Vod>('fetch_detail', { siteKey, id, fallback });
 }
 
-/** 通过蜘蛛 playerContent 解析真实播放地址。 */
-export async function resolvePlay(siteKey: string, flag: string, id: string): Promise<unknown> {
-  return invoke<unknown>('resolve_play', { siteKey, flag, id });
+/**
+ * 通过蜘蛛 playerContent 解析真实播放地址。
+ *
+ * 同一集在极短时间内（扫码成功回调 + 用户点击重试）可能被并发触发两次。
+ * 加固壳的取流服务在每次请求时都会新建会话并关掉前一个，两次请求拿到的
+ * chunk id 不同，后一次会让前一次失效，mpv 最终拿到失效会话 →
+ * EndFile ErrorUnknownFormat。这里对进行中的同参数请求做 in-flight 去重，
+ * 让并发调用复用同一个 Promise。
+ */
+const resolvePlayInFlight = new Map<string, Promise<unknown>>();
+export function resolvePlay(siteKey: string, flag: string, id: string): Promise<unknown> {
+  const key = `${siteKey}\u0000${flag}\u0000${id}`;
+  const running = resolvePlayInFlight.get(key);
+  if (running) return running;
+  const task = invoke<unknown>('resolve_play', { siteKey, flag, id });
+  resolvePlayInFlight.set(key, task);
+  const done = () => { resolvePlayInFlight.delete(key); };
+  task.then(done, done);
+  return task;
 }
 
 /**
