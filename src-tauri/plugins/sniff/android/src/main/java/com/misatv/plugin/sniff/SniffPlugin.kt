@@ -249,8 +249,9 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
         private fun startDeadline(ms: Long) {
             deadlineAt = System.currentTimeMillis() + ms
             deadlineRunnable?.let { handler.removeCallbacks(it) }
-            deadlineRunnable = Runnable { finish("超时 ${ms / 1000}s") }
-            handler.postDelayed(deadlineRunnable, ms)
+            val runnable = Runnable { finish("超时 ${ms / 1000}s") }
+            deadlineRunnable = runnable
+            handler.postDelayed(runnable, ms)
         }
 
         private fun pauseDeadline() {
@@ -301,8 +302,9 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
                 finish("命中 m3u8")
             } else if (value == 2) {
                 settleRunnable?.let { handler.removeCallbacks(it) }
-                settleRunnable = Runnable { finish("候选 mp4/flv") }
-                handler.postDelayed(settleRunnable, 1500)
+                val settle = Runnable { finish("候选 mp4/flv") }
+                settleRunnable = settle
+                handler.postDelayed(settle, 1500)
             }
         }
 
@@ -322,7 +324,7 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
                 val area = item.optDouble("w", 0.0) * item.optDouble("h", 0.0)
                 val player = looksLikePlayerFrame(src)
                 if (area < 4000 && !player) continue
-                val score = area + if (player) 200000 else 0.0
+                val score = area + (if (player) 200000.0 else 0.0)
                 if (score > bestScore) {
                     bestScore = score
                     best = src
