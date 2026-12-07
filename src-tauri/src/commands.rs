@@ -1,5 +1,8 @@
+use std::collections::HashMap;
+
 use futures::stream::{self, StreamExt};
 use tauri::{Manager, State};
+use tauri_plugin_sniff::SniffExt;
 
 use crate::{
     models::{AppState, FavoriteItem, HistoryItem, SiteConfig, Vod, VodList},
@@ -69,7 +72,9 @@ pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> 
     }
     next.sites = next.site_configs.iter().map(|s| s.name.clone()).collect();
 
-    // 完整 TVBox 配置附带直播源与加固壳地址，一并导入
+    // 完整 TVBox 配置附带解析接口、VIP 线路标记、直播源与加固壳地址，一并导入
+    next.parses = cms::parse_parses(&body);
+    next.flags = cms::parse_flags(&body);
     let lives = cms::parse_lives(&body);
     let lives_len_for_log = lives.len();
     if !lives.is_empty() {
@@ -88,12 +93,16 @@ pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> 
         }
     }
     let spider_url_for_log = next.spider_url.clone();
+    let parses_count = next.parses.len();
+    let flags_count = next.flags.len();
 
     let count = sites.len();
     store.patch(serde_json::to_value(next).map_err(|e| e.to_string())?)?;
     log::info!(
-        "导入订阅完成: {} 个站点, {} 个直播频道, spider={}",
+        "导入订阅完成: {} 个站点, {} 个解析接口, {} 个 VIP 标记, {} 个直播频道, spider={}",
         count,
+        parses_count,
+        flags_count,
         lives_len_for_log,
         if spider_url_for_log.is_empty() { "无" } else { "有" }
     );
@@ -346,7 +355,8 @@ pub async fn fetch_detail<R: tauri::Runtime>(
     }
 }
 
-/// 解析真实播放地址。csp_ 蜘蛛站点走 playerContent，普通站点直接用 URL。
+/// 解析真实播放地址。csp_ 蜘蛛站点走 playerContent，普通站点应用 playUrl 模板。
+/// 命中订阅 flags[] 的 VIP 线路统一标记 parse=1，交给解析引擎处理。
 #[tauri::command]
 pub async fn resolve_play<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -358,14 +368,66 @@ pub async fn resolve_play<R: tauri::Runtime>(
     let state = store.snapshot();
     let site = find_site(&state, &site_key)?;
     let spider_url = state.spider_url.clone();
-    if is_spider(&site) {
+    let vip = state.flags.iter().any(|f| f == &flag);
+    let mut result = if is_spider(&site) {
         if spider_url.is_empty() {
             return Err("尚未导入蜘蛛加固壳，无法解析播放地址".to_string());
         }
-        services::spider_runtime::play(&app, &site, &spider_url, &flag, &id).await
+        services::spider_runtime::play(&app, &site, &spider_url, &flag, &id, &state.flags).await?
     } else {
-        Ok(serde_json::json!({ "url": id, "flag": flag }))
+        let target = if !site.play_url.is_empty() && site.play_url.contains("{playUrl}") {
+            site.play_url.replace("{playUrl}", &id)
+        } else {
+            id.clone()
+        };
+        serde_json::json!({ "url": target, "flag": flag })
+    };
+    if vip {
+        if let Some(map) = result.as_object_mut() {
+            map.insert("parse".into(), serde_json::json!(1));
+        }
     }
+    Ok(result)
+}
+
+/// VIP / 网页解析：按订阅 parses[] 依次尝试 JSON 接口与网页嗅探。
+#[tauri::command]
+pub async fn resolve_parse<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    store: State<'_, StateStore>,
+    target: String,
+    headers: HashMap<String, String>,
+    click: String,
+) -> Result<Option<services::parse_service::ParseResolution>, String> {
+    let state = store.snapshot();
+    let parses = state.parses.clone();
+    let app_for_sniff = app.clone();
+    Ok(services::parse_service::resolve(&parses, &target, &headers, &click, move |url, h, c| {
+        let app = app_for_sniff.clone();
+        async move {
+            let args = tauri_plugin_sniff::SniffArgs {
+                url: url.clone(),
+                headers: h.clone(),
+                click: c,
+                timeout_ms: 20_000,
+            };
+            let mobile = tokio::task::spawn_blocking(move || app.sniff().sniff(args))
+                .await
+                .ok()
+                .and_then(|result| result.ok());
+            match mobile {
+                Some(hit) if hit.ok && !hit.url.is_empty() => {
+                    Some(services::parse_service::ParseResolution {
+                        url: hit.url,
+                        headers: hit.headers,
+                        via: if hit.via.is_empty() { "sniff".into() } else { hit.via },
+                    })
+                }
+                _ => services::parse_service::http_sniff(&url, &h).await,
+            }
+        }
+    })
+    .await)
 }
 
 fn is_spider(site: &SiteConfig) -> bool {
