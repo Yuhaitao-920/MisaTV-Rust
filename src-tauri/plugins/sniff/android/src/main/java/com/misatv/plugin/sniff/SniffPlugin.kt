@@ -1,0 +1,522 @@
+package com.misatv.plugin.sniff
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Dialog
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
+import java.util.Locale
+
+@InvokeArg
+class SniffArgs {
+    lateinit var url: String
+    var headers: Map<String, String> = emptyMap()
+    var click: String = ""
+    var timeoutMs: Int = 20000
+}
+
+/**
+ * 对齐上游 yagami-hue/MisaTV 的网页嗅探：隐藏 WebView 打开解析页，
+ * hook XHR/fetch、抓资源请求、扫 video/source/iframe，命中 m3u8 立即返回。
+ */
+@TauriPlugin
+class SniffPlugin(private val activity: Activity) : Plugin(activity) {
+    private val handler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var busy = false
+
+    @Command
+    fun sniff(invoke: Invoke) {
+        val args = try {
+            invoke.parseArgs(SniffArgs::class.java)
+        } catch (e: Exception) {
+            respond(invoke, false, error = "嗅探参数无效: ${e.message ?: e.javaClass.simpleName}")
+            return
+        }
+        if (busy) {
+            respond(invoke, false, error = "已有嗅探窗口在运行")
+            return
+        }
+        busy = true
+        activity.runOnUiThread {
+            try {
+                Session(invoke, args).start()
+            } catch (e: Exception) {
+                busy = false
+                respond(invoke, false, error = "启动嗅探失败: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun respond(
+        invoke: Invoke,
+        ok: Boolean,
+        url: String = "",
+        headers: Map<String, String> = emptyMap(),
+        via: String = "",
+        error: String = "",
+    ) {
+        val obj = JSObject()
+        obj.put("ok", ok)
+        obj.put("url", url)
+        obj.put("via", via)
+        obj.put("error", error)
+        val hs = JSObject()
+        for ((k, v) in headers) hs.put(k, v)
+        obj.put("headers", hs)
+        invoke.resolve(obj)
+    }
+
+    private inner class Session(private val invoke: Invoke, private val args: SniffArgs) {
+        private val requestHeaders = LinkedHashMap<String, String>().apply { putAll(args.headers) }
+        private val userAgent: String
+            get() = requestHeaders["User-Agent"]
+                ?: requestHeaders["user-agent"]
+                ?: DESKTOP_UA
+        private val originalUrl = args.url.trim()
+        private var dialog: Dialog? = null
+        private var webView: WebView? = null
+        private var overlay: TextView? = null
+        private var status: TextView? = null
+        private var bestUrl = ""
+        private var bestRank = 0
+        private var pageUrl = originalUrl
+        private var done = false
+        private var scanning = false
+        private var clicked = false
+        private var frameHops = 0
+        private var lastHoppedFrame = ""
+        private var deadlineAt = 0L
+        private var pausedRemaining = 0L
+        private var deadlineRunnable: Runnable? = null
+        private var settleRunnable: Runnable? = null
+        private val pollRunnable = object : Runnable {
+            override fun run() {
+                if (done) return
+                webView?.let { scan(it) }
+                handler.postDelayed(this, 1000)
+            }
+        }
+
+        @SuppressLint("SetJavaScriptEnabled")
+        fun start() {
+            if (originalUrl.isEmpty() || !originalUrl.lowercase(Locale.ROOT).startsWith("http")) {
+                finish("目标地址无效")
+                return
+            }
+            requestHeaders["User-Agent"] = userAgent
+
+            val density = activity.resources.displayMetrics.density
+            val smallWidth = (340 * density).toInt()
+            val smallHeight = (smallWidth * 9 / 16).coerceAtLeast(160)
+            val root = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.rgb(24, 26, 28))
+                setPadding((16 * density).toInt(), (14 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
+            }
+            val frame = FrameLayout(activity)
+            val web = WebView(activity)
+            webView = web
+            frame.addView(
+                web,
+                FrameLayout.LayoutParams(smallWidth, smallHeight, Gravity.CENTER_HORIZONTAL),
+            )
+            val cover = TextView(activity).apply {
+                text = "正在打开解析页…"
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.rgb(24, 26, 28))
+                textSize = 13f
+                maxLines = 3
+            }
+            overlay = cover
+            frame.addView(cover, FrameLayout.LayoutParams(smallWidth, smallHeight, Gravity.CENTER_HORIZONTAL))
+            root.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+            status = TextView(activity).apply {
+                text = "正在网页嗅探"
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                setPadding(0, (8 * density).toInt(), 0, 0)
+            }
+            root.addView(status)
+
+            val buttons = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+            val webButton = Button(activity).apply { text = "显示网页" }
+            val extendButton = Button(activity).apply { text = "延长 30 秒" }
+            val cancelButton = Button(activity).apply { text = "取消" }
+            var showWeb = false
+            webButton.setOnClickListener {
+                showWeb = !showWeb
+                webButton.text = if (showWeb) "隐藏网页" else "显示网页"
+                cover.visibility = if (showWeb) View.GONE else View.VISIBLE
+                if (showWeb) {
+                    pauseDeadline()
+                    setStatus("网页已打开，可手动完成页面确认")
+                } else {
+                    resumeDeadline(30_000)
+                    setStatus("继续嗅探中…")
+                }
+                dialog?.window?.setLayout(
+                    if (showWeb) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            }
+            extendButton.setOnClickListener { extend(30_000) }
+            cancelButton.setOnClickListener { finish("用户取消") }
+            buttons.addView(webButton)
+            buttons.addView(extendButton)
+            buttons.addView(cancelButton)
+            root.addView(buttons)
+
+            dialog = Dialog(activity).apply {
+                setTitle("正在网页嗅探")
+                setCancelable(false)
+                setContentView(root)
+                setOnDismissListener { webView?.destroy() }
+                show()
+            }
+
+            web.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                mediaPlaybackRequiresUserGesture = false
+                loadWithOverviewMode = true
+                useWideViewPort = true
+                userAgentString = userAgent
+                cacheMode = WebSettings.LOAD_NO_CACHE
+            }
+            CookieManager.getInstance().setAcceptCookie(true)
+            web.webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    // 文档开始时挂 hook，抓 fetch/XHR 的清单请求。
+                    view?.evaluateJavascript(HOOK_SCRIPT, null)
+                    if (!url.isNullOrEmpty()) setStatus("正在加载解析页…")
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (!url.isNullOrEmpty()) pageUrl = url
+                    view?.let {
+                        maybeClick(it)
+                        scan(it)
+                    }
+                    if (!done) handler.postDelayed(pollRunnable, 1000)
+                }
+
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                ): WebResourceResponse? {
+                    // shouldInterceptRequest 在 WebView 线程，UI 更新必须切回主线程。
+                    request?.url?.toString()?.let { url -> handler.post { consider(url, "网络") } }
+                    return null
+                }
+            }
+            startDeadline(args.timeoutMs.coerceAtLeast(1000).toLong())
+            web.loadUrl(originalUrl, requestHeaders)
+        }
+
+        private fun setStatus(text: String) {
+            status?.text = text
+        }
+
+        private fun startDeadline(ms: Long) {
+            deadlineAt = System.currentTimeMillis() + ms
+            deadlineRunnable?.let { handler.removeCallbacks(it) }
+            deadlineRunnable = Runnable { finish("超时 ${ms / 1000}s") }
+            handler.postDelayed(deadlineRunnable, ms)
+        }
+
+        private fun pauseDeadline() {
+            pausedRemaining = if (deadlineAt > 0) (deadlineAt - System.currentTimeMillis()).coerceAtLeast(0) else pausedRemaining
+            deadlineRunnable?.let { handler.removeCallbacks(it) }
+            deadlineAt = 0
+        }
+
+        private fun resumeDeadline(extra: Long) {
+            val left = if (deadlineAt > 0) deadlineAt - System.currentTimeMillis() else pausedRemaining
+            pausedRemaining = 0
+            startDeadline((left + extra).coerceAtLeast(1000))
+        }
+
+        private fun extend(extra: Long) {
+            if (done) return
+            if (deadlineAt > 0) resumeDeadline(extra) else pausedRemaining += extra
+            setStatus("已延长 ${extra / 1000} 秒，继续嗅探…")
+        }
+
+        private fun rank(url: String): Int {
+            val lower = url.lowercase(Locale.ROOT)
+            return when {
+                lower.contains(".m3u8") -> 3
+                lower.contains(".mp4") || lower.contains(".flv") -> 2
+                lower.contains(".ts") || lower.contains(".m4s") -> 1
+                else -> 0
+            }
+        }
+
+        private fun isJunk(url: String): Boolean {
+            val lower = url.lowercase(Locale.ROOT)
+            return JUNK.any { lower.contains(it) }
+        }
+
+        private fun consider(raw: String, source: String) {
+            if (done) return
+            val url = raw.trim()
+            if (url.isEmpty() || url.startsWith("blob:") || url.startsWith("data:")) return
+            if (isJunk(url)) return
+            val value = rank(url)
+            if (value <= 0 || value <= bestRank) return
+            bestUrl = url
+            bestRank = value
+            setStatus(if (value >= 3) "找到播放地址，正在确认…" else "找到候选地址，继续等待更高清线路…")
+            if (value >= 3) {
+                settleRunnable?.let { handler.removeCallbacks(it) }
+                finish("命中 m3u8")
+            } else if (value == 2) {
+                settleRunnable?.let { handler.removeCallbacks(it) }
+                settleRunnable = Runnable { finish("候选 mp4/flv") }
+                handler.postDelayed(settleRunnable, 1500)
+            }
+        }
+
+        private fun looksLikePlayerFrame(url: String): Boolean {
+            val lower = url.lowercase(Locale.ROOT)
+            return FRAME_HINTS.any { lower.contains(it) }
+        }
+
+        private fun pickFrame(raw: JSONArray?): String {
+            if (raw == null) return ""
+            var best = ""
+            var bestScore = -1.0
+            for (i in 0 until raw.length()) {
+                val item = raw.optJSONObject(i) ?: continue
+                val src = item.optString("src", "").trim()
+                if (src.isEmpty() || !src.startsWith("http") || isJunk(src)) continue
+                val area = item.optDouble("w", 0.0) * item.optDouble("h", 0.0)
+                val player = looksLikePlayerFrame(src)
+                if (area < 4000 && !player) continue
+                val score = area + if (player) 200000 else 0.0
+                if (score > bestScore) {
+                    bestScore = score
+                    best = src
+                }
+            }
+            return best
+        }
+
+        private fun maybeClick(view: WebView) {
+            if (clicked || args.click.trim().isEmpty()) return
+            val parts = args.click.split(';', limit = 2)
+            if (parts.size < 2) return
+            val host = parts[0].trim()
+            val selector = parts[1].trim()
+            if (host.isEmpty() || selector.isEmpty() || !pageUrl.contains(host)) return
+            clicked = true
+            val sel = JSONObject.quote(selector)
+            view.evaluateJavascript("document.querySelector($sel)?.click();", null)
+        }
+
+        private fun scan(view: WebView) {
+            if (done || scanning) return
+            scanning = true
+            view.evaluateJavascript(SCAN_SCRIPT) { raw ->
+                try {
+                    handleScan(raw)
+                } catch (_: Exception) {
+                    // 页面结构千奇百怪，扫描失败不影响下一轮。
+                } finally {
+                    scanning = false
+                }
+            }
+        }
+
+        private fun handleScan(raw: String?) {
+            if (done || raw.isNullOrBlank()) return
+            val text = if (raw.trim().startsWith("\"")) {
+                JSONTokener(raw).nextValue() as? String ?: return
+            } else {
+                raw
+            }
+            val json = JSONObject(text)
+            json.optJSONArray("media")?.let { media ->
+                for (i in 0 until media.length()) {
+                    media.optString(i, "").let { consider(it, "页面扫描") }
+                }
+            }
+            val failed = json.optBoolean("failed", false)
+            if (!done && failed && bestRank == 0) {
+                finish("播放器提示资源不可用")
+                return
+            }
+            if (done || bestRank >= 2 || frameHops >= 2) return
+            val frame = pickFrame(json.optJSONArray("frames"))
+            if (frame.isEmpty() || frame == lastHoppedFrame || frame == pageUrl) return
+            lastHoppedFrame = frame
+            frameHops++
+            pageUrl = frame
+            setStatus("正在加载播放器页面…")
+            val headers = LinkedHashMap(requestHeaders)
+            headers["Referer"] = originalUrl
+            webView?.loadUrl(frame, headers)
+        }
+
+        private fun finish(reason: String) {
+            if (done) return
+            done = true
+            deadlineRunnable?.let { handler.removeCallbacks(it) }
+            settleRunnable?.let { handler.removeCallbacks(it) }
+            handler.removeCallbacks(pollRunnable)
+            busy = false
+            val currentPage = pageUrl
+            val cookie = try {
+                CookieManager.getInstance().getCookie(currentPage)
+            } catch (_: Exception) {
+                null
+            }
+            val headers = LinkedHashMap(requestHeaders)
+            headers["User-Agent"] = userAgent
+            headers["Referer"] = currentPage
+            if (!cookie.isNullOrEmpty()) headers["Cookie"] = cookie
+            try {
+                dialog?.dismiss()
+            } catch (_: Exception) {
+                // 已经关闭时忽略
+            }
+            if (bestUrl.isEmpty()) {
+                respond(invoke, false, error = "$reason：网页嗅探没有找到可播放地址")
+            } else {
+                respond(invoke, true, bestUrl, headers, "webview:$reason")
+            }
+        }
+    }
+
+    companion object {
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
+        private val JUNK = listOf(
+            "adposter", "advert", "adserver", "/ads/", "ad_", "banner", "poster",
+            "placeholder", "loading", "logo", "sprite", "thumb", "hm.js",
+            "google-analytics", "googletagmanager", "doubleclick",
+        )
+
+        private val FRAME_HINTS = listOf(
+            "player", "play", "/vip", "cloudplay", "jx.", "/jx/", "parse",
+            "embed", "iframe", "m3u8", "video",
+        )
+
+        private const val HOOK_SCRIPT = """
+(function () {
+  if (window.__misatvSniff) return;
+  window.__misatvSniff = [];
+  function push(u) {
+    try {
+      if (typeof u === 'string' && u.length > 0 && window.__misatvSniff.length < 200) {
+        window.__misatvSniff.push(u);
+      }
+    } catch (e) {}
+  }
+  try {
+    var open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      push(url);
+      return open.apply(this, arguments);
+    };
+  } catch (e) {}
+  try {
+    var origFetch = window.fetch;
+    if (origFetch) {
+      window.fetch = function (input) {
+        try { push(typeof input === 'string' ? input : (input && input.url)); } catch (e) {}
+        return origFetch.apply(this, arguments);
+      };
+    }
+  } catch (e) {}
+})();
+"""
+
+        private const val SCAN_SCRIPT = """
+(function () {
+  var media = [], frames = [], seen = {};
+  function add(u, base) {
+    if (!u || typeof u !== 'string') return;
+    if (u.indexOf('blob:') === 0 || u.indexOf('data:') === 0) return;
+    if (base && u.indexOf('http') !== 0) {
+      try { u = new URL(u, base).href; } catch (e) { return; }
+    }
+    if (seen[u]) return;
+    seen[u] = 1;
+    if (media.length < 60) media.push(u);
+  }
+  try {
+    var hooked = window.__misatvSniff || [];
+    for (var h = 0; h < hooked.length && h < 50; h++) add(hooked[h], location.href);
+  } catch (e) {}
+  try {
+    performance.getEntriesByType('resource').forEach(function (e) { add(e.name, location.href); });
+  } catch (e) {}
+  document.querySelectorAll('video,audio').forEach(function (v) {
+    add(v.currentSrc, location.href);
+    add(v.src, location.href);
+    try { v.muted = true; } catch (e) {}
+    try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  });
+  document.querySelectorAll('source').forEach(function (s) { add(s.src, location.href); });
+  document.querySelectorAll('embed,object').forEach(function (o) {
+    add(o.src || o.getAttribute('data'), location.href);
+  });
+  document.querySelectorAll('meta[property="og:video"],meta[property="og:video:url"]').forEach(function (m) {
+    add(m.getAttribute('content'), location.href);
+  });
+  var html = document.documentElement ? document.documentElement.innerHTML : '';
+  var m = html.match(/https?:\/\/[^"'\s<>]+\.(?:m3u8|mp4|flv|m4s|ts)[^"'\s<>]*/gi) || [];
+  for (var i = 0; i < m.length && i < 30; i++) add(m[i], location.href);
+  document.querySelectorAll('iframe').forEach(function (f) {
+    var src = f.src || f.getAttribute('data-src') || '';
+    if (!src) return;
+    var r = null;
+    try { r = f.getBoundingClientRect(); } catch (e) {}
+    frames.push({ src: src, w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 });
+    try {
+      var d = f.contentDocument;
+      if (d) {
+        d.querySelectorAll('video,source').forEach(function (v) { add(v.currentSrc || v.src, src); });
+        f.contentWindow.performance.getEntriesByType('resource').forEach(function (e) { add(e.name, src); });
+      }
+    } catch (e) {}
+  });
+  var text = document.body ? (document.body.innerText || '') : '';
+  var failed = /视频加载失败|资源未同步|播放失败|无法播放|not found/i.test(text);
+  return JSON.stringify({ media: media, frames: frames, failed: failed });
+})();
+"""
+    }
+}
