@@ -30,6 +30,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.util.Locale
 
@@ -147,7 +148,9 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
         private var dialog: Dialog? = null
         private var done = false
         private val scopes: List<String> = args.cookieScopes.ifEmpty {
-            listOf(args.loginUrl.substringBefore('/', args.loginUrl.indexOf("//") + 2))
+            val uri = try { URI(args.loginUrl) } catch (_: Exception) { null }
+            val origin = if (uri?.scheme != null && uri.host != null) "${uri.scheme}://${uri.host}" else args.loginUrl.substringBefore('/')
+            listOf(origin)
         }
 
         private fun collectCookies(): String {
