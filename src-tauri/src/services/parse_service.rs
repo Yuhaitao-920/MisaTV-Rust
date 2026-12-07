@@ -326,6 +326,19 @@ where
         });
     }
 
+    // 巴士动漫（Dm84）的 hhjx 页面自带 bootstrap，先用页面自己的 JSON POST
+    // 原生解析；成功直接返回，失败再走通用 parses[] / 网页嗅探。
+    if super::hhplayer::is_hhplayer_page(&url) {
+        if let Ok(client) = reqwest::Client::builder()
+            .timeout(Duration::from_secs(20))
+            .build()
+        {
+            if let Some(hit) = super::hhplayer::resolve(&client, &url, headers).await {
+                return Some(hit.with_via("hhplayer:native".into()));
+            }
+        }
+    }
+
     let deadline = Instant::now() + TOTAL_BUDGET;
     let left = || Instant::now() < deadline;
     let list: Vec<&ParseConfig> = parses
