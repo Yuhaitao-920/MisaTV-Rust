@@ -986,7 +986,20 @@ function isDirectUrl(url: string): boolean {
  * VIP flags 与 parse=1 的线路都会进入解析引擎；解析失败保留原地址，
  * 避免点播完全无反应。
  */
+/** 同一 url 的 enterPlayer 正在执行时不重复进入，避免两个 chunk 会话互相关闭。 */
+const enteringPlayer = new Set<string>();
+
 async function enterPlayer(title: string, url: string, allowLogin = true) {
+  if (enteringPlayer.has(url)) return;
+  enteringPlayer.add(url);
+  try {
+    await doEnterPlayer(title, url, allowLogin);
+  } finally {
+    enteringPlayer.delete(url);
+  }
+}
+
+async function doEnterPlayer(title: string, url: string, allowLogin = true) {
   currentTitle = title;
   // 不要把选集里的原始 ID（例如夸克分享 token）当成播放地址。
   // 只有经过蜘蛛/解析确认的可播放 URL 才允许进入播放器。
@@ -1020,7 +1033,9 @@ async function enterPlayer(title: string, url: string, allowLogin = true) {
       // 对齐上游 _openEpisode：直接弹扫码窗口，不额外插 toast。
       const ready = await promptDriveLogin(hint, play.message || resolveError);
       if (ready) {
-        await enterPlayer(title, url, false);
+        // 扫码重试必须绕过 enterPlayer 的并发锁（外层调用仍持有该 url 的锁），
+        // 直接走 doEnterPlayer 才能复用同一次登录态、只发起一次 resolve_play。
+        await doEnterPlayer(title, url, false);
         return;
       }
     }
