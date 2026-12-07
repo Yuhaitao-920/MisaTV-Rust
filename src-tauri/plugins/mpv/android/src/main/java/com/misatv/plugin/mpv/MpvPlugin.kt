@@ -131,8 +131,10 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                     when (event) {
                         // mpv 内核的真实错误（demuxer / http / vo）只走 LogMessage，
                         // 不记录它就无法区分「流打不开」和「画面被 WebView 盖住」。
+                        // level 数值对齐 LibMpv.LogLevel：Warn=30 / Error=20 / Fatal=10。
+                        // 不引用 LogLevel.Warn.nativeValue（AAR 里是 internal，跨模块不可见）。
                         is LibMpv.Event.LogMessage ->
-                            if (event.level <= LibMpv.LogLevel.Warn.nativeValue) {
+                            if (event.level <= 30) {
                                 log("MPV", "L${event.level} ${event.prefix}: ${event.text.take(300)}")
                             }
                         is LibMpv.Event.StartFile -> log("INFO", "mpv StartFile: entry=${event.playlistEntryId}")

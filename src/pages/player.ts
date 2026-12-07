@@ -492,7 +492,14 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     // 占位层若不隐藏会一直盖住画面，表现为「正在初始化播放器…」卡住。
     const readyPlaceholder = surface.querySelector<HTMLElement>('.player-surface__placeholder');
     if (readyPlaceholder) readyPlaceholder.style.display = 'none';
+    // mpv 的 SurfaceView 垫在 WebView 之下：body/.app/.page-host 三层必须全透明，
+    // 否则任意一层的不透明背景都会把视频整块盖住（只看到控制条、没有画面）。
+    // 直接写 inline style，不依赖 CSS :has()（旧版 Android WebView 不支持）。
     document.body.style.background = 'transparent';
+    const appEl = document.querySelector<HTMLElement>('.app');
+    const hostEl = document.querySelector<HTMLElement>('#page-host');
+    if (appEl) appEl.style.background = 'transparent';
+    if (hostEl) hostEl.style.background = 'transparent';
     const loadable = !!ctx.url && /^(https?:|file:)/i.test(ctx.url);
     if (loadable) {
       await mpv.loadFile(ctx.url, ctx.headers).catch(() => {});

@@ -1090,6 +1090,10 @@ function goBack() {
     secondary = null;
   }
   document.body.style.background = '';
+  // 恢复进播放器时被置透明的容器背景（内联样式优先级高于 CSS 的 :has 兜底）。
+  const appEl = app.querySelector<HTMLElement>('.app');
+  if (appEl) appEl.style.background = '';
+  if (host) host.style.background = '';
   void renderTab();
 }
 
