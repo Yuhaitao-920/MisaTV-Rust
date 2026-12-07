@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use tauri::{Manager, Runtime};
 use tauri_plugin_spider::{InvokeArgs, LoadSpiderArgs, SpiderExt, SyncDriveArgs};
 
@@ -258,9 +258,17 @@ pub async fn play<R: Runtime>(
     spider_url: &str,
     flag: &str,
     id: &str,
+    vip_flags: &[String],
 ) -> Result<Value, String> {
     let key = load_site(app, site, spider_url).await?;
-    let data = call(app, &key, "playerContent", vec![flag.to_string(), id.to_string(), String::new()]).await?;
+    // 上游契约：playerContent(flag, id, vipFlags)，VIP 线路依赖订阅的 flags[]。
+    let data = call(
+        app,
+        &key,
+        "playerContent",
+        vec![flag.to_string(), id.to_string(), vip_flags.join(",")],
+    )
+    .await?;
     let trimmed = data.trim();
     // 对齐上游：加固壳可能直接返回裸播放地址，而不是 JSON 契约。
     if trimmed.starts_with('{') || trimmed.starts_with('[') {
