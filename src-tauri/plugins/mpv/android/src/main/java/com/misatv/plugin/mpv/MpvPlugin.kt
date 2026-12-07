@@ -336,7 +336,7 @@ class MpvPlugin(private val activity: Activity) : Plugin(activity) {
                         obj.put("id", track.id.toLong())
                         obj.put("kind", "audio")
                         obj.put("title", track.name.ifBlank { "音轨 ${track.id}" })
-                        obj.put("lang", track.lang ?: "")
+                        obj.put("lang", "")
                         obj.put("selected", track.selected)
                         obj.put("external", false)
                     }
