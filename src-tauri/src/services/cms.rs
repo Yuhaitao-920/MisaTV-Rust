@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::models::{SiteConfig, Vod, VodCategory, VodList};
+use crate::models::{ParseConfig, SiteConfig, Vod, VodCategory, VodList};
 
 fn as_string(value: Option<&Value>) -> Option<String> {
     match value {
@@ -67,6 +67,8 @@ pub fn parse_subscription(text: &str) -> Result<Vec<SiteConfig>, String> {
             site_type,
             ext: as_string(item.get("ext")).unwrap_or_default(),
             indexs,
+            click: as_string(item.get("click")).unwrap_or_default(),
+            play_url: as_string(item.get("playUrl")).unwrap_or_default(),
         });
     }
     if sites.is_empty() {
@@ -94,6 +96,63 @@ pub fn parse_lives(text: &str) -> Vec<crate::models::LiveChannel> {
             group: Some(as_string(item.get("group")).unwrap_or_default()),
         })
     }).collect()
+}
+
+/// 订阅根部的 `parses[]`：VIP / 网页解析接口。
+/// 支持 name/url/type/ext；type 缺失按 0（网页接口）处理。
+pub fn parse_parses(text: &str) -> Vec<ParseConfig> {
+    let root: Value = match serde_json::from_str(text.trim()) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    root.get("parses")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    let name = as_string(item.get("name")).unwrap_or_default();
+                    let url = as_string(item.get("url"))?;
+                    if url.is_empty() {
+                        return None;
+                    }
+                    Some(ParseConfig {
+                        name,
+                        url,
+                        ext: as_string(item.get("ext")).unwrap_or_default(),
+                        parse_type: item
+                            .get("type")
+                            .and_then(Value::as_i64)
+                            .or_else(|| {
+                                item.get("type")
+                                    .and_then(Value::as_str)
+                                    .and_then(|s| s.parse().ok())
+                            })
+                            .unwrap_or(0) as i32,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// 订阅根部的 `flags[]`：被标为 VIP 的线路。
+pub fn parse_flags(text: &str) -> Vec<String> {
+    let root: Value = match serde_json::from_str(text.trim()) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    root.get("flags")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| match v {
+                    Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+                    Value::Number(n) => Some(n.to_string()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn build_url(api: &str, params: &[(String, String)]) -> Result<String, String> {
