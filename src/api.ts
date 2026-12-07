@@ -171,8 +171,203 @@ export async function fetchDetail(siteKey: string, id: string, fallback: Vod): P
 }
 
 /** 通过蜘蛛 playerContent 解析真实播放地址。 */
-export async function resolvePlay(siteKey: string, flag: string, id: string): Promise<{ url: string; flag?: string; header?: string }> {
-  return invoke<{ url: string; flag?: string; header?: string }>('resolve_play', { siteKey, flag, id });
+export async function resolvePlay(siteKey: string, flag: string, id: string): Promise<unknown> {
+  return invoke<unknown>('resolve_play', { siteKey, flag, id });
+}
+
+/**
+ * 播放结果归一化：对齐上游 yagami-hue/MisaTV 的 normalizeSpiderPlay。
+ * 处理 JSON 对象/数组/裸地址、URL 内嵌请求头、parse 标记与网页播放页。
+ */
+export interface PlayResult {
+  url: string;
+  parse: number;
+  flag: string;
+  headers: Record<string, string>;
+  message: string;
+  externalLink: string;
+  playable: boolean;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asString(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return '';
+}
+
+function tryDecode(text: string): unknown {
+  const t = text.trim();
+  if (!t.startsWith('{') && !t.startsWith('[')) return null;
+  try {
+    return JSON.parse(t) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/** 兼容 TVBox 常见写法：`http://host/a.m3u8@User-Agent=xx@Referer=yy`。 */
+function splitUrlHeaders(raw: string): { url: string; headers: Record<string, string> } {
+  const s = raw.trim();
+  const headers: Record<string, string> = {};
+  const match = /@([A-Za-z0-9-]+)=/.exec(s);
+  if (!match || match.index === 0) return { url: s, headers };
+  const url = s.slice(0, match.index);
+  if (!/^https?:\/\//i.test(url)) return { url: s, headers };
+  const rest = s.slice(match.index + 1);
+  for (const kv of rest.matchAll(/([A-Za-z0-9-]+)=([^@]*)/g)) {
+    const key = kv[1].toLowerCase();
+    const value = kv[2].trim();
+    if (!value) continue;
+    if (key === 'referer' || key === 'referrer') headers['Referer'] ??= value;
+    else if (key === 'user-agent' || key === 'ua') headers['User-Agent'] ??= value;
+    else if (key === 'cookie') headers['Cookie'] ??= value;
+  }
+  return { url, headers };
+}
+
+function splitUrlHeadersClean(raw: string): string {
+  return splitUrlHeaders(raw).url;
+}
+
+function isPlayableMediaUrl(raw: string): boolean {
+  const url = raw.trim();
+  if (!url) return false;
+  if (/error\.mp4/i.test(url)) return false;
+  if (/^[A-Za-z]:[\\/]/.test(url)) return true;
+  if (/^file:\/\//i.test(url)) return true;
+  return /^[a-zA-Z][a-zA-Z0-9+.\-]*:\/\//.test(url);
+}
+
+function isLikelyVideoPage(raw: string): boolean {
+  const url = splitUrlHeadersClean(raw).trim();
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  if (!/^https?:\/\//.test(lower)) return false;
+  if (/\.(m3u8|mp4|flv|ts|mkv|webm|mov|avi|mp3|m4a|m4v|mpd)($|\?)/.test(lower)) return false;
+  const hosts = [
+    'v.qq.com', 'iqiyi.com', 'qiyi.com', 'youku.com', 'mgtv.com', 'bilibili.com',
+    'sohu.com', 'le.com', 'pptv.com', '1905.com', 'wasu.cn', 'ixigua.com',
+    'douyin.com', 'acfun.cn', 'tudou.com', 'ruyi.tv', 'migu.cn',
+  ];
+  let host = '';
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+function parseHeaders(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw) return out;
+  const map = asRecord(raw);
+  if (map) {
+    for (const [k, v] of Object.entries(map)) {
+      const value = asString(v);
+      if (value) out[k] = value;
+    }
+    return out;
+  }
+  const text = asString(raw).trim();
+  if (!text) return out;
+  const decoded = tryDecode(text);
+  if (decoded) return parseHeaders(decoded);
+  for (const pair of text.split(/[&,]/)) {
+    const idx = pair.indexOf(':');
+    if (idx > 0) {
+      const key = pair.slice(0, idx).trim();
+      const value = pair.slice(idx + 1).trim();
+      if (key && value) out[key] = value;
+    }
+  }
+  return out;
+}
+
+function playResult(options: Partial<PlayResult> & Pick<PlayResult, 'url'>): PlayResult {
+  return {
+    parse: 0,
+    flag: '',
+    headers: {},
+    message: '',
+    externalLink: '',
+    playable: isPlayableMediaUrl(options.url),
+    ...options,
+  };
+}
+
+export function normalizeSpiderPlay(input: unknown, flag = ''): PlayResult {
+  let decoded = input;
+  if (typeof decoded === 'string') {
+    const text = decoded.trim();
+    if (!text) return playResult({ url: '', flag, message: '蜘蛛没有返回播放地址' });
+    decoded = tryDecode(text) ?? text;
+  }
+
+  if (typeof decoded === 'string') {
+    const value = decoded.trim();
+    if (isLikelyVideoPage(value)) {
+      const parts = splitUrlHeaders(value);
+      return playResult({ url: parts.url, headers: parts.headers, parse: 1, flag, message: '该线路是网页播放页，正在尝试解析' });
+    }
+    if (isPlayableMediaUrl(value)) {
+      const parts = splitUrlHeaders(value);
+      return playResult({ url: parts.url, headers: parts.headers, flag });
+    }
+    return playResult({ url: '', flag, message: '蜘蛛返回了无法识别的播放信息' });
+  }
+
+  if (Array.isArray(decoded)) {
+    for (const item of decoded) {
+      const result = normalizeSpiderPlay(item, flag);
+      if (result.playable || result.parse) return result;
+    }
+    return playResult({ url: '', flag, message: '蜘蛛没有返回可播放地址' });
+  }
+
+  const map = asRecord(decoded);
+  if (!map) return playResult({ url: '', flag, message: '蜘蛛返回了无法识别的播放信息' });
+  if (map['__error']) {
+    return playResult({ url: '', flag, message: `蜘蛛返回错误：${asString(map['__error'])}` });
+  }
+
+  const parseRaw = map['parse'];
+  const parse = parseRaw === undefined || asString(parseRaw) === '' ? 0 : Number(parseRaw) || 0;
+  const message = asString(map['msg'] ?? map['message']);
+  const rawUrl = map['url'];
+  const urlCandidates = Array.isArray(rawUrl) ? rawUrl.map(asString) : [asString(rawUrl)];
+  const target = urlCandidates.find((u) => u.trim()) ?? '';
+  if (!target) {
+    return playResult({ url: '', parse, flag, message: message || '蜘蛛没有返回播放地址' });
+  }
+
+  const parts = splitUrlHeaders(target);
+  const headers = { ...parts.headers, ...parseHeaders(map['header'] ?? map['headers']) };
+  const common = { parse, flag, headers, message };
+
+  if (/^magnet:/i.test(parts.url) || /^ed2k:\/\//i.test(parts.url)) {
+    return playResult({ ...common, url: '', externalLink: parts.url, message: message || '磁力/电驴链接，请使用系统播放器或 BT 引擎' });
+  }
+  if (parts.url.startsWith('video://')) {
+    return playResult({ ...common, url: parts.url, parse: 1, message: message || '该地址需要网页嗅探，内置播放器暂不支持' });
+  }
+  if (parts.url.startsWith('proxy://')) {
+    return playResult({ ...common, url: parts.url, message: message || '该源需要蜘蛛本地代理路由' });
+  }
+  if (parse !== 0 || isLikelyVideoPage(parts.url)) {
+    return playResult({ ...common, url: parts.url, parse: 1, message: message || '该线路需要网页解析' });
+  }
+  if (!isPlayableMediaUrl(parts.url)) {
+    return playResult({ ...common, url: '', message: message || '蜘蛛返回的地址不是可播放直链' });
+  }
+  return playResult({ ...common, url: parts.url });
 }
 
 export async function searchVods(keyword: string): Promise<Vod[]> {
@@ -251,22 +446,36 @@ export interface MpvHandle {
   screenshot(): Promise<string>;
 }
 
+/**
+ * Tauri 2 命令在 Rust 侧统一声明为 `payload: XxxRequest`，
+ * 因此前端必须把参数放进 `payload` 对象。缺少该键会得到
+ * `invalid args 'payload' for command 'create'`，表现为播放器初始化失败。
+ */
+const mpvEmpty = { payload: {} };
+
 export const mpv: MpvHandle = {
-  create: () => invoke('plugin:mpv|create'),
-  loadFile: (url, headers) => invoke('plugin:mpv|load_file', { url, headers: headers ?? {} }),
-  play: () => invoke('plugin:mpv|play'),
-  pause: () => invoke('plugin:mpv|pause'),
-  seek: (seconds) => invoke('plugin:mpv|seek', { seconds }),
-  setRate: (rate) => invoke('plugin:mpv|set_rate', { rate }),
-  setVolume: (volume) => invoke('plugin:mpv|set_volume', { volume }),
-  destroy: () => invoke('plugin:mpv|destroy'),
-  getState: () => invoke<PlaybackState>('plugin:mpv|get_state'),
-  getProperty: (key) => invoke<{ value: string }>('plugin:mpv|get_property', { key }).then((r) => r.value),
-  setProperty: (key, value) => invoke('plugin:mpv|set_property', { key, value }),
-  tracks: () => invoke<{ tracks: TrackInfo[] }>('plugin:mpv|tracks').then((r) => r.tracks ?? []),
-  selectTrack: (key, id) => invoke('plugin:mpv|select_track', { key, value: String(id) }),
-  addSubtitle: (url, title = '', lang = '') => invoke('plugin:mpv|add_subtitle', { url, title, lang }),
-  screenshot: () => invoke<{ path: string }>('plugin:mpv|screenshot').then((r) => r.path),
+  create: () => invoke('plugin:mpv|create', mpvEmpty),
+  loadFile: (url, headers) =>
+    invoke('plugin:mpv|load_file', { payload: { url, headers: headers ?? {} } }),
+  play: () => invoke('plugin:mpv|play', mpvEmpty),
+  pause: () => invoke('plugin:mpv|pause', mpvEmpty),
+  seek: (seconds) => invoke('plugin:mpv|seek', { payload: { seconds } }),
+  setRate: (rate) => invoke('plugin:mpv|set_rate', { payload: { rate } }),
+  setVolume: (volume) => invoke('plugin:mpv|set_volume', { payload: { volume } }),
+  destroy: () => invoke('plugin:mpv|destroy', mpvEmpty),
+  getState: () => invoke<PlaybackState>('plugin:mpv|get_state', mpvEmpty),
+  getProperty: (key) =>
+    invoke<{ value: string }>('plugin:mpv|get_property', { payload: { key } }).then((r) => r.value),
+  setProperty: (key, value) =>
+    invoke('plugin:mpv|set_property', { payload: { key, value } }),
+  tracks: () =>
+    invoke<{ tracks: TrackInfo[] }>('plugin:mpv|tracks', mpvEmpty).then((r) => r.tracks ?? []),
+  selectTrack: (key, id) =>
+    invoke('plugin:mpv|select_track', { payload: { key, value: String(id) } }),
+  addSubtitle: (url, title = '', lang = '') =>
+    invoke('plugin:mpv|add_subtitle', { payload: { url, title, lang } }),
+  screenshot: () =>
+    invoke<{ path: string }>('plugin:mpv|screenshot', mpvEmpty).then((r) => r.path),
 };
 
 // ---------- 阶段5：网盘 / WebDAV / BT ----------
