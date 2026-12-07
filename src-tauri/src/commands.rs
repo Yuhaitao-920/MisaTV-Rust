@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, net::SocketAddr, time::Duration};
 
 use futures::stream::{self, StreamExt};
 use tauri::{Manager, State};
@@ -43,20 +43,174 @@ pub fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// 展开 reqwest/anyhow 的完整错误链，避免只看到 "error sending request" 这种顶层信息。
+fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut parts = vec![error.to_string()];
+    let mut source = error.source();
+    while let Some(current) = source {
+        parts.push(current.to_string());
+        source = current.source();
+    }
+    parts.join(" <- ")
+}
+
+fn build_subscription_client(
+    resolved: Option<(String, SocketAddr)>,
+    accept_invalid_certs: bool,
+) -> Result<reqwest::Client, String> {
+    let mut builder = reqwest::Client::builder()
+        .timeout(Duration::from_secs(25))
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .gzip(true);
+    if accept_invalid_certs {
+        builder = builder.danger_accept_invalid_certs(true);
+    }
+    if let Some((host, addr)) = resolved {
+        // 保留原域名做 SNI/Host，只把连接目标换成 DoH 解析出的 IP。
+        builder = builder.resolve(&host, addr);
+    }
+    builder.build().map_err(|e| e.to_string())
+}
+
+fn subscription_request(client: &reqwest::Client, url: &str) -> reqwest::RequestBuilder {
+    client
+        .get(url)
+        .header("User-Agent", "Mozilla/5.0 (Linux; Android 13)")
+        .header("Accept", "application/json,text/plain,*/*")
+        .header("Accept-Language", "zh-CN,zh;q=0.9")
+}
+
+/// 通过公共 DoH 解析域名。国内网络对部分订阅域名 DNS 污染/劫持时，直连会失败，
+/// 但用解析出的真实 IP + 原域名 SNI 往往可以正常完成 TLS 请求。
+async fn resolve_via_doh(host: &str) -> Vec<std::net::IpAddr> {
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(8))
+        .build()
+    {
+        Ok(c) => c,
+        Err(_) => return Vec::new(),
+    };
+    let endpoints = [
+        "https://doh.pub/dns-query",
+        "https://dns.alidns.com/resolve",
+        "https://dns.google/resolve",
+        "https://cloudflare-dns.com/dns-query",
+    ];
+    for endpoint in endpoints {
+        let url = format!("{endpoint}?name={host}&type=A");
+        let response = match client
+            .get(&url)
+            .header("Accept", "application/dns-json")
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                log::warn!("DoH {} 请求失败: {}", endpoint, error_chain(&e));
+                continue;
+            }
+        };
+        let json: serde_json::Value = match response.json().await {
+            Ok(v) => v,
+            Err(e) => {
+                log::warn!("DoH {} 响应解析失败: {}", endpoint, error_chain(&e));
+                continue;
+            }
+        };
+        let mut ips = Vec::new();
+        if let Some(answers) = json.get("Answer").and_then(|v| v.as_array()) {
+            for answer in answers {
+                if answer.get("type").and_then(|v| v.as_u64()) != Some(1) {
+                    continue;
+                }
+                if let Some(data) = answer.get("data").and_then(|v| v.as_str()) {
+                    if let Ok(ip) = data.parse::<std::net::IpAddr>() {
+                        if !ips.contains(&ip) {
+                            ips.push(ip);
+                        }
+                    }
+                }
+            }
+        }
+        if !ips.is_empty() {
+            log::info!("DoH {} 解析 {} -> {:?}", endpoint, host, ips);
+            return ips;
+        }
+    }
+    Vec::new()
+}
+
+async fn download_subscription(url: &str) -> Result<String, String> {
+    let direct = build_subscription_client(None, false)?;
+    let mut last_error = String::new();
+
+    match subscription_request(&direct, url).send().await {
+        Ok(response) => {
+            let status = response.status();
+            if !status.is_success() {
+                last_error = format!("直连返回 HTTP {status}");
+                log::warn!("订阅直连失败: {}", last_error);
+            } else {
+                let body = response.text().await.map_err(|e| error_chain(&e))?;
+                log::info!("订阅下载成功（直连），{} 字节", body.len());
+                return Ok(body);
+            }
+        }
+        Err(e) => {
+            last_error = error_chain(&e);
+            log::warn!("订阅直连失败: {}", last_error);
+        }
+    }
+
+    let parsed = reqwest::Url::parse(url).map_err(|e| format!("订阅地址无效: {e}"))?;
+    let host = parsed.host_str().unwrap_or_default().to_string();
+    let port = parsed.port_or_known_default().unwrap_or(443);
+    let mut attempts: Vec<(String, reqwest::Client)> = Vec::new();
+
+    if !host.is_empty() && host.parse::<std::net::IpAddr>().is_err() {
+        for ip in resolve_via_doh(&host).await {
+            match build_subscription_client(Some((host.clone(), SocketAddr::new(ip, port))), false) {
+                Ok(client) => attempts.push((format!("DoH {ip}"), client)),
+                Err(e) => log::warn!("DoH 客户端构建失败 {ip}: {e}"),
+            }
+        }
+    }
+
+    let lower = last_error.to_lowercase();
+    if ["certificate", "tls", "ssl", "peer"].iter().any(|k| lower.contains(k)) {
+        match build_subscription_client(None, true) {
+            Ok(client) => attempts.push(("宽松证书直连".to_string(), client)),
+            Err(e) => log::warn!("宽松证书客户端构建失败: {e}"),
+        }
+    }
+
+    for (label, client) in attempts {
+        match subscription_request(&client, url).send().await {
+            Ok(response) => {
+                let status = response.status();
+                if !status.is_success() {
+                    last_error = format!("{label} 返回 HTTP {status}");
+                    log::warn!("订阅回退失败: {}", last_error);
+                    continue;
+                }
+                let body = response.text().await.map_err(|e| error_chain(&e))?;
+                log::info!("订阅下载成功（{label}），{} 字节", body.len());
+                return Ok(body);
+            }
+            Err(e) => {
+                last_error = format!("{label}: {}", error_chain(&e));
+                log::warn!("订阅回退失败: {}", last_error);
+            }
+        }
+    }
+
+    Err(format!("下载订阅失败: {last_error}（已尝试直连、DoH IP 回退与证书回退）"))
+}
+
 #[tauri::command]
 pub async fn import_subscription(store: State<'_, StateStore>, text: String) -> Result<usize, String> {
     let body = if text.trim_start().starts_with("http://") || text.trim_start().starts_with("https://") {
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(20))
-            .build()
-            .map_err(|e| e.to_string())?;
-        let response = client
-            .get(&text)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13)")
-            .send()
-            .await
-            .map_err(|e| format!("下载订阅失败: {e}"))?;
-        response.text().await.map_err(|e| e.to_string())?
+        download_subscription(text.trim()).await?
     } else {
         text
     };
