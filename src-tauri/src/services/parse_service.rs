@@ -131,7 +131,7 @@ fn collect_urls(value: &Value, key: &str, depth: usize, hits: &mut Vec<(String, 
             if text.starts_with("//") {
                 text = format!("https:{text}");
             }
-            if !is_http(&text) || is_error_video_url(&text) || is_junk_url(&text) {
+            if !is_http(&text) || is_error_video_url(&text) {
                 return;
             }
             if text.chars().any(|c| c.is_whitespace() || c == '<' || c == '>' || c == '\'') {
@@ -232,7 +232,7 @@ pub fn extract_parse_result(text: &str) -> Option<ParseResolution> {
     let mut hits = Vec::new();
     collect_urls(&root, "", 0, &mut hits);
     hits.sort_by(|a, b| b.1.cmp(&a.1));
-    let url = hits.into_iter().find(|(u, score)| *score >= 0 && !is_junk_url(u))?.0;
+    let url = hits.into_iter().find(|(_, score)| *score >= 0)?.0;
 
     let mut all_headers = HashMap::new();
     collect_headers(&root, 0, &mut all_headers);
