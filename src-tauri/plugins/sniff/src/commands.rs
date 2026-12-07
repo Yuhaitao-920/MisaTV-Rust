@@ -12,5 +12,20 @@ pub(crate) fn drive_login<R: Runtime>(
     app: AppHandle<R>,
     args: DriveLoginArgs,
 ) -> crate::Result<DriveLoginResult> {
-    app.sniff().drive_login(args)
+    log::info!(
+        "[drive-login] 收到扫码请求 provider={} loginUrl={} isolate={}",
+        args.provider,
+        args.login_url,
+        args.isolate
+    );
+    let result = app.sniff().drive_login(args);
+    match &result {
+        Ok(r) => log::info!(
+            "[drive-login] 扫码结果 ok={} error={}",
+            r.ok,
+            r.error
+        ),
+        Err(e) => log::warn!("[drive-login] 扫码命令失败: {e}"),
+    }
+    result
 }

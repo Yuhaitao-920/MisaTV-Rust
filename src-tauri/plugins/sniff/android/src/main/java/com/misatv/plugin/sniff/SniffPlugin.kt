@@ -2,11 +2,15 @@ package com.misatv.plugin.sniff
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +21,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -45,12 +50,20 @@ class SniffArgs {
 @InvokeArg
 class DriveLoginArgs {
     lateinit var provider: String
+    var name: String = ""
     lateinit var loginUrl: String
+    var scope: String = ""
     var authCookies: List<String> = emptyList()
     var cookieScopes: List<String> = emptyList()
+    var readyCookies: List<String> = emptyList()
     var checkUrl: String = ""
     var checkReferer: String = ""
     var hint: String = ""
+    var isolate: Boolean = false
+    var loginSelectors: List<String> = emptyList()
+    var hideSelectors: List<String> = emptyList()
+    var extraCss: String = ""
+    var useLocalStorageToken: Boolean = false
     var timeoutMs: Int = 180000
 }
 
@@ -146,14 +159,24 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
     @SuppressLint("SetJavaScriptEnabled")
     private inner class LoginSession(private val invoke: Invoke, private val args: DriveLoginArgs) {
         private var dialog: Dialog? = null
+        private var webView: WebView? = null
+        private var statusView: TextView? = null
         private var done = false
-        private val scopes: List<String> = args.cookieScopes.ifEmpty {
-            val uri = try { URI(args.loginUrl) } catch (_: Exception) { null }
-            val origin = if (uri?.scheme != null && uri.host != null) "${uri.scheme}://${uri.host}" else args.loginUrl.substringBefore('/')
-            listOf(origin)
+        private var storageCleared = false
+
+        private val scopes: List<String> = run {
+            val derived = try {
+                val uri = URI(args.loginUrl)
+                if (uri.scheme != null && uri.host != null) "${uri.scheme}://${uri.host}" else ""
+            } catch (_: Exception) { "" }
+            (listOf(args.scope) + args.cookieScopes + listOf(derived))
+                .filter { it.isNotBlank() }.distinct()
         }
 
-        private fun collectCookies(): String {
+        private fun dp(value: Float): Int =
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, activity.resources.displayMetrics).toInt()
+
+        private fun cookieJar(): LinkedHashMap<String, String> {
             val manager = CookieManager.getInstance()
             val merged = LinkedHashMap<String, String>()
             for (scope in scopes) {
@@ -163,10 +186,27 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
                     if (eq <= 0) continue
                     val key = part.substring(0, eq).trim()
                     val value = part.substring(eq + 1).trim()
-                    if (key.isNotEmpty() && value.isNotEmpty()) merged[key] = value
+                    if (key.isNotEmpty() && value.isNotEmpty()) merged.putIfAbsent(key, value)
                 }
             }
-            return merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
+            return merged
+        }
+
+        private fun collectCookies(): String =
+            cookieJar().entries.joinToString("; ") { "${it.key}=${it.value}" }
+
+        /** 对齐上游 _isLoggedIn / _isReady：任一 authCookie 有效即可，readyCookies 必须齐全。 */
+        private fun isLoggedIn(): Boolean {
+            val jar = cookieJar()
+            if (jar.isEmpty()) return false
+            if (args.authCookies.isEmpty()) return true
+            return args.authCookies.any { name -> jar[name]?.length?.let { it >= 6 } == true }
+        }
+
+        private fun isReady(): Boolean {
+            if (args.readyCookies.isEmpty()) return true
+            val jar = cookieJar()
+            return args.readyCookies.all { name -> jar[name]?.length?.let { it >= 6 } == true }
         }
 
         /** 上游 refresh*Session 的等价实现：官方 member/info 返回 code=0 才算登录态。 */
@@ -198,15 +238,97 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
             respondLogin(invoke, ok, cookie, "", error)
         }
 
+        /** 1:1 移植上游 _buildLoginScript：隐藏营销区，把登录卡片/二维码摆到视口中央。 */
+        private fun isolationScript(): String {
+            val login = JSONArray(); args.loginSelectors.forEach { login.put(it) }
+            val hide = JSONArray(); args.hideSelectors.forEach { hide.put(it) }
+            val cfg = JSONObject().apply {
+                put("login", login)
+                put("hide", hide)
+                put("css", args.extraCss)
+            }.toString()
+            return """
+(function () {
+  var cfg = $cfg;
+  var style = document.getElementById('__kniephos_login_style');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = '__kniephos_login_style';
+    (document.head || document.documentElement).appendChild(style);
+  }
+  style.textContent = cfg.css || '';
+
+  (cfg.hide || []).forEach(function (sel) {
+    Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) {
+      el.style.setProperty('display', 'none', 'important');
+    });
+  });
+
+  function keep(el) {
+    var tag = (el.tagName || '').toLowerCase();
+    if (tag === 'iframe' || tag === 'canvas' || tag === 'img' || tag === 'input' || tag === 'form') return true;
+    var hint = ((el.className || '') + ' ' + (el.id || '')).toString();
+    return /login|qrcode|qr|code|account|passport|tab|sms|phone/i.test(hint);
+  }
+
+  var target = null;
+  var selectors = cfg.login || [];
+  for (var i = 0; i < selectors.length && !target; i++) {
+    target = document.querySelector(selectors[i]);
+  }
+  if (!target) return;
+
+  var chain = [];
+  var node = target;
+  while (node && node.parentElement && node.parentElement !== document.documentElement) {
+    var parent = node.parentElement;
+    Array.prototype.forEach.call(parent.children, function (sib) {
+      if (sib === node || sib.contains(target) || keep(sib)) return;
+      sib.style.setProperty('display', 'none', 'important');
+    });
+    chain.push(parent);
+    node = parent;
+  }
+  if (node && node.parentElement === document.documentElement) {
+    Array.prototype.forEach.call(node.parentElement.children, function (sib) {
+      if (sib === node || sib.contains(target) || keep(sib)) return;
+      sib.style.setProperty('display', 'none', 'important');
+    });
+  }
+
+  chain.forEach(function (el, index) {
+    el.style.setProperty('display', 'flex', 'important');
+    el.style.setProperty('align-items', 'center', 'important');
+    el.style.setProperty('justify-content', 'center', 'important');
+    el.style.setProperty('width', '100%', 'important');
+    el.style.setProperty('max-width', 'none', 'important');
+    el.style.setProperty('min-width', '0', 'important');
+    el.style.setProperty('margin', '0', 'important');
+    el.style.setProperty('padding', '0', 'important');
+    el.style.setProperty('transform', 'none', 'important');
+    el.style.setProperty('overflow', 'visible', 'important');
+    el.style.setProperty('float', 'none', 'important');
+    if (index === chain.length - 1) {
+      el.style.setProperty('height', 'auto', 'important');
+      el.style.setProperty('min-height', '100vh', 'important');
+    }
+  });
+  document.documentElement.style.setProperty('overflow', 'hidden', 'important');
+  if (document.body) {
+    document.body.style.setProperty('overflow', 'hidden', 'important');
+    document.body.style.setProperty('background', '#fff', 'important');
+  }
+  window.scrollTo(0, 0);
+  try { target.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) {}
+})();
+""".trimIndent()
+        }
+
         private val poll = object : Runnable {
             override fun run() {
                 if (done) return
                 val cookie = collectCookies()
-                val names = args.authCookies
-                val hasAll = names.isEmpty() || names.all { name ->
-                    cookie.split(';').any { it.trim().startsWith("$name=") }
-                }
-                if (hasAll && cookie.isNotEmpty()) {
+                if (cookie.isNotEmpty() && isLoggedIn() && isReady()) {
                     Thread {
                         val valid = validate(cookie)
                         activity.runOnUiThread {
@@ -224,57 +346,165 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
             handler.postDelayed(poll, 1500)
         }
 
-        fun start() {
-            val hint = TextView(activity).apply {
-                text = args.hint.ifEmpty { "请用${args.provider} App 扫码登录，登录成功后会自动继续播放" }
-                setTextColor(Color.WHITE)
-                textSize = 13f
-                setPadding(16, 12, 16, 8)
+        private fun manualCookie() {
+            val input = EditText(activity).apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                hint = "粘贴 Cookie"
+                setText(collectCookies())
             }
+            AlertDialog.Builder(activity)
+                .setTitle("手动 Cookie")
+                .setView(input)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存") { _, _ ->
+                    val cookie = input.text.toString().trim()
+                    if (cookie.isEmpty()) finish(false, error = "没有拿到登录 Cookie")
+                    else finish(true, cookie)
+                }
+                .show()
+        }
+
+        private fun reload() {
+            if (done) return
+            statusView?.text = "正在重新加载…"
+            storageCleared = false
+            val web = webView ?: return
+            web.evaluateJavascript("try{localStorage.clear();sessionStorage.clear();}catch(e){}") { web.reload() }
+        }
+
+        private fun smallButton(label: String, click: () -> Unit): Button = Button(activity).apply {
+            text = label
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setOnClickListener { click() }
+        }
+
+        fun start() {
+            val metrics = activity.resources.displayMetrics
+            val width = (metrics.widthPixels - dp(32f)).coerceAtLeast(dp(280f)).coerceAtMost(dp(660f))
+            val height = (metrics.heightPixels * 0.9f).toInt().coerceAtLeast(dp(420f)).coerceAtMost(dp(820f))
+
+            val title = TextView(activity).apply {
+                text = "登录 ${args.name.ifEmpty { args.provider }}"
+                setTextColor(Color.rgb(28, 32, 28))
+                textSize = 16f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            val hint = TextView(activity).apply {
+                text = args.hint.ifEmpty { "在下方官方网页中扫码登录，成功后自动读取 Cookie" }
+                setTextColor(Color.rgb(110, 118, 110))
+                textSize = 12f
+                setPadding(0, dp(3f), 0, 0)
+            }
+            val titleTexts = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(title)
+                addView(hint)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val close = TextView(activity).apply {
+                text = "✕"
+                textSize = 20f
+                setTextColor(Color.rgb(110, 118, 110))
+                setPadding(dp(8f), 0, dp(4f), 0)
+                setOnClickListener { finish(false, error = "用户取消") }
+            }
+            val head = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(18f), dp(14f), dp(8f), dp(10f))
+                addView(titleTexts)
+                addView(close)
+            }
+            fun divider() = View(activity).apply {
+                setBackgroundColor(Color.rgb(230, 232, 230))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1f))
+            }
+
             val web = WebView(activity).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.loadWithOverviewMode = true
                 settings.useWideViewPort = true
+                settings.builtInZoomControls = true
+                settings.displayZoomControls = false
                 settings.userAgentString = DESKTOP_UA
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 webViewClient = object : WebViewClient() {
+                    override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        super.onPageStarted(view, url, favicon)
+                        statusView?.text = "正在加载网页…"
+                    }
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
+                        if (done || view == null) return
+                        if (!storageCleared && (url?.startsWith("http") == true)) {
+                            // 上游 _resetSession：清旧会话再重载，确保看到扫码二维码。
+                            storageCleared = true
+                            CookieManager.getInstance().removeAllCookies(null)
+                            view.evaluateJavascript("try{localStorage.clear();sessionStorage.clear();}catch(e){}") {
+                                view.reload()
+                            }
+                            return
+                        }
+                        if (args.isolate) view.evaluateJavascript(isolationScript(), null)
+                        statusView?.text = "等待扫码…"
                         scheduleNext()
                     }
                 }
             }
-            val buttons = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            val cancel = Button(activity).apply { text = "取消" }
-            val save = Button(activity).apply { text = "登录完成后保存" }
-            cancel.setOnClickListener { finish(false, error = "用户取消") }
-            save.setOnClickListener {
-                val cookie = collectCookies()
-                if (cookie.isEmpty()) { finish(false, error = "没有拿到登录 Cookie"); return@setOnClickListener }
-                Thread {
-                    val valid = validate(cookie)
-                    activity.runOnUiThread {
-                        if (valid) finish(true, cookie) else finish(false, error = "登录态校验失败，请重新扫码")
-                    }
-                }.start()
+            webView = web
+            val webHost = FrameLayout(activity).apply {
+                addView(web, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             }
-            buttons.addView(cancel, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            buttons.addView(save, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val root = android.widget.LinearLayout(activity).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setBackgroundColor(Color.rgb(18, 20, 18))
-                addView(hint)
-                addView(web, android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-                addView(buttons)
+
+            statusView = TextView(activity).apply {
+                text = "正在打开网页…"
+                setTextColor(Color.rgb(74, 122, 82))
+                textSize = 12f
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
+            val qrIcon = TextView(activity).apply {
+                text = "▦"
+                textSize = 20f
+                setTextColor(Color.rgb(74, 122, 82))
+                setPadding(0, 0, dp(8f), 0)
+            }
+            val statusRow = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16f), dp(8f), dp(8f), dp(10f))
+                addView(qrIcon)
+                addView(statusView)
+                addView(smallButton("手动 Cookie") { manualCookie() })
+                addView(smallButton("刷新") { reload() })
+                addView(smallButton("关闭") { finish(false, error = "用户取消") })
+            }
+
+            val root = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setColor(Color.WHITE)
+                    cornerRadius = dp(22f).toFloat()
+                }
+                addView(head)
+                addView(divider())
+                addView(webHost)
+                addView(divider())
+                addView(statusRow)
+            }
+
             dialog = Dialog(activity).apply {
                 setContentView(root)
                 setCancelable(false)
                 setOnDismissListener { if (!done) finish(false, error = "登录窗口关闭") }
                 show()
+                window?.setLayout(width, height)
             }
             web.loadUrl(args.loginUrl)
             handler.postDelayed({ finish(false, error = "扫码登录超时") }, args.timeoutMs.toLong())

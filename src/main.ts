@@ -984,7 +984,7 @@ async function enterPlayer(title: string, url: string, allowLogin = true) {
     // 对齐上游 _openEpisode：线路缺网盘凭据时直接弹扫码，成功后自动重试一次。
     const hint = driveHint(`${flag} ${play.message} ${resolveError}`);
     if (allowLogin && hint) {
-      showToast('正在打开网盘扫码登录…');
+      // 对齐上游 _openEpisode：直接弹扫码窗口，不额外插 toast。
       const ready = await promptDriveLogin(hint, play.message || resolveError);
       if (ready) {
         await enterPlayer(title, url, false);

@@ -546,44 +546,86 @@ export async function netdiskResolve(provider: string, shareUrl: string, cookie:
   return invoke<ShareFile[]>('netdisk_resolve', { provider, shareUrl, cookie });
 }
 
-/** 对齐上游 drive_web_login_dialog：播放缺凭据时直接弹出官方扫码登录页。 */
+/** 对齐上游 drive_web_login_dialog::_WebLoginConfig，字段一一对应。 */
 interface DriveLoginConfig {
   provider: string;
+  name: string;
   loginUrl: string;
+  scope: string;
   authCookies: string[];
   cookieScopes: string[];
+  readyCookies: string[];
   checkUrl: string;
   checkReferer: string;
   hint: string;
+  isolate: boolean;
+  loginSelectors: string[];
+  hideSelectors: string[];
+  extraCss: string;
+  useLocalStorageToken: boolean;
 }
 
+/** 1:1 复制上游 _webLoginConfigs（只补 checkUrl 用于读取会话后校验）。 */
 const DRIVE_LOGINS: Record<string, DriveLoginConfig> = {
   quark: {
-    provider: 'quark',
-    loginUrl: 'https://pan.quark.cn/login',
+    provider: 'quark', name: '夸克网盘',
+    loginUrl: 'https://pan.quark.cn/login', scope: 'https://pan.quark.cn',
     authCookies: ['__puus', '__pus', '__puuk', '__pusd'],
-    cookieScopes: ['https://pan.quark.cn', 'https://drive-pc.quark.cn'],
+    cookieScopes: ['https://drive-pc.quark.cn'], readyCookies: [],
     checkUrl: 'https://drive-pc.quark.cn/1/clouddrive/member?pr=ucpro&fr=pc&uc_param_str=&fetch_subscribe=true&_ch=home&fetch_identity=true',
     checkReferer: 'https://pan.quark.cn/',
-    hint: '请用夸克网盘 App 扫码登录，成功后自动继续播放',
+    hint: '在下方官方网页中扫码登录，成功后自动读取 Cookie',
+    isolate: true,
+    loginSelectors: ['.first-screen .right', '.login-component', '#登录账号'],
+    hideSelectors: ['.feature-screen'], extraCss: '', useLocalStorageToken: false,
   },
   uc: {
-    provider: 'uc',
-    loginUrl: 'https://drive.uc.cn/',
+    provider: 'uc', name: 'UC 网盘',
+    loginUrl: 'https://drive.uc.cn/', scope: 'https://drive.uc.cn',
     authCookies: ['PUVID', '__puus', '__pus', 'drive_uc'],
-    cookieScopes: ['https://drive.uc.cn', 'https://pc-api.uc.cn', 'https://fast.uc.cn'],
+    cookieScopes: ['https://pc-api.uc.cn', 'https://fast.uc.cn'], readyCookies: [],
     checkUrl: 'https://pc-api.uc.cn/1/clouddrive/member?entry=ft&fr=pc&pr=UCBrowser&fetch_subscribe=true&_ch=home',
     checkReferer: 'https://drive.uc.cn/',
-    hint: '页面中切换「微信扫码 / UC扫码」，登录成功后自动继续播放',
+    hint: '页面顶部可切换「微信扫码 / UC扫码」两个二维码；TV 授权见右下角',
+    isolate: true,
+    loginSelectors: ['.login-component-modal'],
+    hideSelectors: ['.rights-list', '.modal-left', '.header-wrap'],
+    extraCss: 'html,body{overflow-x:hidden!important;background:#fff!important}' +
+      '.flex-wrap{margin:0!important;padding:14px 0 20px!important;min-height:100vh!important}' +
+      '.modal-wrap{width:100%!important;justify-content:center!important;align-items:flex-start!important}' +
+      '.login-component-modal{box-shadow:0 8px 28px rgba(5,12,26,.12)!important}',
+    useLocalStorageToken: false,
   },
   baidu: {
-    provider: 'baidu',
+    provider: 'baidu', name: '百度网盘',
     loginUrl: 'https://passport.baidu.com/v2/?login&tpl=netdisk&u=https%3A%2F%2Fpan.baidu.com%2Fdisk%2Fhome',
-    authCookies: ['BDUSS'],
-    cookieScopes: ['https://pan.baidu.com', 'https://passport.baidu.com'],
+    scope: 'https://pan.baidu.com',
+    authCookies: ['BDUSS'], cookieScopes: [], readyCookies: ['STOKEN'],
     checkUrl: 'https://pan.baidu.com/api/gettemplatevariable?fields=%5B%22bdstoken%22%2C%22uk%22%5D&channel=chunlei&web=1&app_id=250528&clienttype=0',
     checkReferer: 'https://pan.baidu.com/',
-    hint: '请用百度网盘 App 扫码登录，成功后自动继续播放',
+    hint: '使用百度 APP 扫码登录；页面会跳转到网盘并自动保存会话',
+    isolate: true,
+    loginSelectors: ['#TANGRAM__PSP_3__contentWrapper', '.login-wrapper', '.login-form'],
+    hideSelectors: ['#TANGRAM__PSP_3__footerWrapper', '.pass-footer', '.app-download'],
+    extraCss: '', useLocalStorageToken: false,
+  },
+  thunder: {
+    provider: 'thunder', name: '迅雷云盘',
+    loginUrl: 'https://pan.xunlei.com/', scope: 'https://pan.xunlei.com',
+    authCookies: ['sessionid', 'userid', 'loginday'],
+    cookieScopes: ['https://xunlei.com', 'https://xluser-ssl.xunlei.com'], readyCookies: [],
+    checkUrl: '', checkReferer: 'https://pan.xunlei.com/',
+    hint: '在下方官方网页中扫码登录，成功后自动读取 Cookie',
+    isolate: false, loginSelectors: [], hideSelectors: [], extraCss: '', useLocalStorageToken: true,
+  },
+  guangya: {
+    provider: 'guangya', name: '光鸭云盘',
+    loginUrl: 'https://www.guangyapan.com/home/', scope: 'https://www.guangyapan.com',
+    authCookies: ['token', 'access_token', 'refresh_token'],
+    cookieScopes: ['https://app.guangyapan.com', 'https://api.guangyapan.com'], readyCookies: [],
+    checkUrl: '', checkReferer: 'https://www.guangyapan.com/',
+    hint: '在下方官方网页中扫码登录，成功后自动读取 Cookie',
+    isolate: false, loginSelectors: [], hideSelectors: [], extraCss: '', useLocalStorageToken: true,
   },
 };
 

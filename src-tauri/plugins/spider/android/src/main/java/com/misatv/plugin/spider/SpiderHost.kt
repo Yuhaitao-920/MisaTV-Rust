@@ -316,7 +316,7 @@ internal class SpiderHost(private val activity: Activity) {
         driveCookies = cookies; driveSeed = seed
         if (cacheDir.isNotEmpty()) driveCacheDir = cacheDir
         syncDriveInternal()
-        ok(true)
+        ok(null)
     } catch (t: Throwable) { err(errorChain(t)) }
 
     private fun syncDriveInternal() {
@@ -482,7 +482,7 @@ internal class SpiderHost(private val activity: Activity) {
         spiders.clear(); loaders.clear(); lastClassName = null
         try { proxyServer?.close() } catch (_: Throwable) {}
         proxyServer = null; proxyPort = 0
-        return ok(true)
+        return ok(null)
     }
 
     fun proxyPort(): Int = proxyPort

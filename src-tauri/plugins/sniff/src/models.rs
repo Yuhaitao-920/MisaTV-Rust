@@ -22,17 +22,34 @@ fn default_timeout() -> u64 {
 #[serde(rename_all = "camelCase")]
 pub struct DriveLoginArgs {
     pub provider: String,
+    #[serde(default)]
+    pub name: String,
     pub login_url: String,
+    #[serde(default)]
+    pub scope: String,
     #[serde(default)]
     pub auth_cookies: Vec<String>,
     #[serde(default)]
     pub cookie_scopes: Vec<String>,
+    #[serde(default)]
+    pub ready_cookies: Vec<String>,
     #[serde(default)]
     pub check_url: String,
     #[serde(default)]
     pub check_referer: String,
     #[serde(default)]
     pub hint: String,
+    /// 对齐上游 isolate：隐藏营销区，把登录卡片/二维码居中。
+    #[serde(default)]
+    pub isolate: bool,
+    #[serde(default)]
+    pub login_selectors: Vec<String>,
+    #[serde(default)]
+    pub hide_selectors: Vec<String>,
+    #[serde(default)]
+    pub extra_css: String,
+    #[serde(default)]
+    pub use_local_storage_token: bool,
     #[serde(default = "default_login_timeout")]
     pub timeout_ms: u64,
 }
