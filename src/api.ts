@@ -643,6 +643,19 @@ export function driveHint(text: string): string | null {
   return null;
 }
 
+/** 对齐上游 SafeArea：读取 Android 系统栏高度并写入 CSS 变量，避免页面内容顶到状态栏。 */
+export async function applySafeArea(): Promise<void> {
+  try {
+    const insets = await invoke<{ top: number; bottom: number }>('plugin:sniff|window_insets');
+    const top = Math.max(0, Number(insets?.top) || 0);
+    const bottom = Math.max(0, Number(insets?.bottom) || 0);
+    document.documentElement.style.setProperty('--safe-top', `${top}px`);
+    document.documentElement.style.setProperty('--safe-bottom-native', `${bottom}px`);
+  } catch {
+    // 桌面预览 / 插件不可用时保留 CSS env() 兜底。
+  }
+}
+
 /** 返回 true 表示已经具备凭据，可以继续播放。 */
 export async function promptDriveLogin(provider: string, message = ''): Promise<boolean> {
   // 哔哩的 Cookie 只是可选增强，不能弹窗拦住播放。

@@ -47,7 +47,6 @@ export function renderPlayer(ctx: PlayerContext): string {
           <button class="icon-btn" id="btn-pin" title="置顶">${icons.pin}</button>
           <button class="icon-btn" id="btn-cast" title="投屏">${icons.cast}</button>
           <button class="icon-btn" id="btn-episodes" title="播放列表">${icons.list}</button>
-          <button class="icon-btn" data-player-back title="退出播放">${icons.power}</button>
         </span>
       </div>
 
@@ -87,9 +86,6 @@ export function renderPlayer(ctx: PlayerContext): string {
             <button class="icon-btn player-text-btn" id="btn-fullscreen" title="全屏">${icons.fullscreen}<span class="player-text-btn__label">全屏</span></button>
           </div>
         </div>
-        ${episodes.length ? `<div class="player-episodes" id="player-episodes">${episodes
-          .map((e, i) => `<button class="episode" data-ep="${i}" title="${esc(e.name)}">${i + 1}</button>`)
-          .join('')}</div>` : ''}
       </div>
 
       <div class="player-sheet" id="player-sheet" style="display:none"></div>
@@ -234,10 +230,29 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
   root.querySelector('#btn-pin')?.addEventListener('click', (e) => { e.stopPropagation(); toast('已置顶'); });
   root.querySelector('#btn-cast')?.addEventListener('click', (e) => { e.stopPropagation(); toast('投屏功能由系统播放器提供'); });
   root.querySelector('#btn-subtitle')?.addEventListener('click', (e) => { e.stopPropagation(); trackBtn.click(); });
+  // 对齐上游 _showEpisodes：网格选集底部面板（120px 上限、44px 高），当前集高亮。
+  const showEpisodes = () => {
+    if (!episodes.length) { toast('暂无选集'); return; }
+    const grid = episodes
+      .map((ep, i) => `<button class="episode-cell${i === currentEpisode ? ' is-active' : ''}" data-ep="${i}" title="${esc(ep.name)}">${esc(ep.name || `第${i + 1}集`)}</button>`)
+      .join('');
+    sheet.innerHTML = `
+      <div class="player-sheet__head">选集 · 共 ${episodes.length} 集 <button data-sheet-close>✕</button></div>
+      <div class="episode-grid">${grid}</div>`;
+    sheet.style.display = 'block';
+    sheet.querySelectorAll<HTMLButtonElement>('[data-ep]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        currentEpisode = Number(btn.dataset.ep ?? 0);
+        sheet.style.display = 'none';
+        ctx.onPlayNext?.(currentEpisode);
+      });
+    });
+    sheet.querySelector('[data-sheet-close]')?.addEventListener('click', () => { sheet.style.display = 'none'; });
+  };
   root.querySelector('#btn-episodes')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    const strip = root.querySelector<HTMLElement>('#player-episodes');
-    if (strip) strip.style.display = strip.style.display === 'none' ? 'flex' : 'none';
+    showEpisodes();
   });
   const seekBy = (seconds: number) => {
     if (!started || !surface.dataset.mpvReady) {
@@ -473,6 +488,10 @@ export async function bindPlayer(root: HTMLElement, ctx: PlayerContext) {
     await mpv.create();
     surface.dataset.mpvReady = 'true';
     page.dataset.ready = 'true';
+    // 播放器就绪后立即移除「正在初始化」占位层：mpv 的 SurfaceView 在 WebView 下层，
+    // 占位层若不隐藏会一直盖住画面，表现为「正在初始化播放器…」卡住。
+    const readyPlaceholder = surface.querySelector<HTMLElement>('.player-surface__placeholder');
+    if (readyPlaceholder) readyPlaceholder.style.display = 'none';
     document.body.style.background = 'transparent';
     const loadable = !!ctx.url && /^(https?:|file:)/i.test(ctx.url);
     if (loadable) {

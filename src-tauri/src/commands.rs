@@ -553,6 +553,27 @@ pub async fn resolve_play<R: tauri::Runtime>(
         };
         serde_json::json!({ "url": target, "flag": flag })
     };
+    // 对齐上游 jar_spider：壳返回的本机 /chunk 地址先把 thread/chunk 改写成实测最优值，
+    // 再做一次 Range 预热登记会话，否则 mpv 并发探针会踩壳的竞态一直停在「正在初始化」。
+    if let Some(map) = result.as_object_mut() {
+        if let Some(url) = map.get("url").and_then(serde_json::Value::as_str) {
+            if services::chunk_stream::is_local_chunk_play_url(url) {
+                let tuned = services::chunk_stream::tune_chunk_url(url);
+                log::info!("/chunk 改写: {url} -> {tuned}");
+                map.insert("url".into(), serde_json::json!(tuned));
+                // 预热必须在交给播放器之前完成；阻塞式裸 TCP 放在线程里，避免卡住 Tauri 异步运行时。
+                let warm_target = tuned.clone();
+                let warmed = tokio::task::spawn_blocking(move || {
+                    services::chunk_stream::warm_up_local_play_url(&warm_target)
+                })
+                .await
+                .unwrap_or(false);
+                if !warmed {
+                    log::warn!("/chunk 预热未成功，仍交给播放器尝试");
+                }
+            }
+        }
+    }
     if vip {
         if let Some(map) = result.as_object_mut() {
             map.insert("parse".into(), serde_json::json!(1));

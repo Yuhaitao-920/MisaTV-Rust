@@ -8,6 +8,11 @@ pub(crate) fn sniff<R: Runtime>(app: AppHandle<R>, args: SniffArgs) -> crate::Re
 }
 
 #[command]
+pub(crate) fn window_insets<R: Runtime>(app: AppHandle<R>) -> crate::Result<WindowInsets> {
+    app.sniff().window_insets()
+}
+
+#[command]
 pub(crate) fn drive_login<R: Runtime>(
     app: AppHandle<R>,
     args: DriveLoginArgs,

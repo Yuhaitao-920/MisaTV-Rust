@@ -6,6 +6,7 @@
 
 - `allow-sniff`
 - `allow-drive-login`
+- `allow-window-insets`
 
 ## Permission Table
 
@@ -64,6 +65,32 @@ Enables the sniff command without any pre-configured scope.
 <td>
 
 Denies the sniff command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`sniff:allow-window-insets`
+
+</td>
+<td>
+
+Enables the window_insets command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`sniff:deny-window-insets`
+
+</td>
+<td>
+
+Denies the window_insets command without any pre-configured scope.
 
 </td>
 </tr>

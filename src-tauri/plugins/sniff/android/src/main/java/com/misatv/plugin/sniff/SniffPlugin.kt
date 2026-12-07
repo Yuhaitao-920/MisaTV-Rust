@@ -78,6 +78,24 @@ class SniffPlugin(private val activity: Activity) : Plugin(activity) {
     @Volatile
     private var busy = false
 
+    /**
+     * 对齐上游 SafeArea：把 Android 状态栏 / 导航栏高度交给前端，避免页面内容顶到状态栏下面。
+     * 单位是 dp（Web CSS px），前端注入到 CSS 变量 --safe-top / --safe-bottom。
+     */
+    @Command
+    fun window_insets(invoke: Invoke) {
+        val density = activity.resources.displayMetrics.density
+        fun pxToDp(px: Int): Float = if (density > 0f) px / density else 0f
+        fun dimen(name: String): Int {
+            val id = activity.resources.getIdentifier(name, "dimen", "android")
+            return if (id > 0) activity.resources.getDimensionPixelSize(id) else 0
+        }
+        val result = JSObject()
+        result.put("top", pxToDp(dimen("status_bar_height")).toDouble())
+        result.put("bottom", pxToDp(dimen("navigation_bar_height")).toDouble())
+        invoke.resolve(result)
+    }
+
     @Command
     fun sniff(invoke: Invoke) {
         val args = try {

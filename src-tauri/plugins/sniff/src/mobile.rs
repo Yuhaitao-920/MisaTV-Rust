@@ -36,4 +36,10 @@ impl<R: Runtime> Sniff<R> {
             .run_mobile_plugin("drive_login", payload)
             .map_err(Into::into)
     }
+
+    pub fn window_insets(&self) -> Result<WindowInsets> {
+        self.0
+            .run_mobile_plugin("window_insets", ())
+            .map_err(Into::into)
+    }
 }

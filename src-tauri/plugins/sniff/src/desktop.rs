@@ -13,6 +13,10 @@ impl<R: Runtime> Sniff<R> {
     pub fn drive_login(&self, _payload: DriveLoginArgs) -> Result<DriveLoginResult> {
         Err(Error::Unavailable)
     }
+
+    pub fn window_insets(&self) -> Result<WindowInsets> {
+        Ok(WindowInsets::default())
+    }
 }
 
 pub fn init<R: Runtime, C: DeserializeOwned>(

@@ -1,5 +1,6 @@
 pub mod app_log;
 pub mod bt;
+pub mod chunk_stream;
 pub mod cms;
 pub mod epg;
 pub mod hhplayer;

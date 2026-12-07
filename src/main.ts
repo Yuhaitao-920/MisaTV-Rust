@@ -1,6 +1,7 @@
 import './styles.css';
 import {
   acceptEula,
+  applySafeArea,
   clearSearchHistory,
   exportBackup,
   exportLogs,
@@ -26,6 +27,7 @@ import {
   type VodList,
 } from './api';
 import { bindNav, renderNav, type TabKey } from './components/nav';
+import { icons } from './components/icons';
 import { store } from './store';
 import { bindHome, renderHome } from './pages/home';
 import {
@@ -58,7 +60,8 @@ const eulaTerms = [
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let currentTab: TabKey = 'home';
-let overlay: 'none' | 'detail' | 'player' | 'secondary' = 'none';
+type Overlay = 'none' | 'detail' | 'player' | 'secondary';
+let overlay: Overlay = 'none';
 /** 二级独立页（对齐上游 DavBrowsePage / MediaLibraryPage / SyncPage / VideoDownloadsPage / LivePlayerPage）。 */
 type SecondaryState =
   | { kind: 'dav'; server: DavServer }
@@ -67,6 +70,32 @@ type SecondaryState =
   | { kind: 'sync' }
   | { kind: 'live-player'; ctx: LiveCtx };
 let secondary: SecondaryState | null = null;
+
+/** 页面历史栈：支持详情页 → 播放器 → 二级页逐层返回上一级（对齐上游 Navigator.pop）。 */
+interface NavSnapshot {
+  overlay: Overlay;
+  secondary: SecondaryState | null;
+  tab: TabKey;
+  title: string;
+  vod: Vod | null;
+  playUrl: string;
+  playHeaders: Record<string, string>;
+  episodes: Array<{ name: string; url: string }>;
+}
+const navStack: NavSnapshot[] = [];
+function pushHistory() {
+  navStack.push({
+    overlay,
+    secondary,
+    tab: currentTab,
+    title: currentTitle,
+    vod: currentVod,
+    playUrl: currentPlayUrl,
+    playHeaders: currentPlayHeaders,
+    episodes: currentEpisodes,
+  });
+}
+
 let currentTitle = '';
 let currentVod: Vod | null = null;
 let currentPlayUrl = '';
@@ -121,6 +150,7 @@ function shell(): string {
     <div class="app">
       <main class="page-host" id="page-host"></main>
       <div id="nav-slot"></div>
+      <div id="back-slot"></div>
     </div>`;
 }
 
@@ -555,6 +585,7 @@ function homeHandlers(host: HTMLElement, list?: VodList) {
 /** 沉浸式模式：把常规页内容套进上游 ImmersiveShell 的大屏外壳。 */
 /** 打开一个二级独立页（记录来源 Tab，返回时回到原页）。 */
 function openSecondary(state: SecondaryState) {
+  if (overlay !== 'secondary') pushHistory();
   secondary = state;
   overlay = 'secondary';
   void renderTab();
@@ -639,6 +670,7 @@ function openFeatureFromSettings(feature: string) {
 async function renderTab() {
   const host = app.querySelector<HTMLElement>('#page-host')!;
   const navSlot = app.querySelector<HTMLElement>('#nav-slot')!;
+  renderBackButton();
 
   if (overlay === 'secondary' && secondary) {
     navSlot.innerHTML = '';
@@ -925,6 +957,7 @@ function openDetail(id: string, title: string, vod: Vod | null = null) {
   currentVod = vod ?? { id, name: title };
   currentEpisodes = parseEpisodes(currentVod);
   void recordHistory(currentVod, 0).then(() => store.init());
+  if (overlay !== 'detail') pushHistory();
   overlay = 'detail';
   void renderTab();
 
@@ -1021,6 +1054,7 @@ async function enterPlayer(title: string, url: string, allowLogin = true) {
     showToast(play.message);
   }
 
+  if (overlay !== 'player') pushHistory();
   overlay = 'player';
   void renderTab();
 }
@@ -1041,10 +1075,33 @@ function goBack() {
     | (HTMLElement & { _cleanup?: () => void })
     | null;
   playerPage?._cleanup?.();
-  overlay = 'none';
-  secondary = null;
+  const prev = navStack.pop();
+  if (prev) {
+    overlay = prev.overlay;
+    secondary = prev.secondary;
+    currentTab = prev.tab;
+    currentTitle = prev.title;
+    currentVod = prev.vod;
+    currentPlayUrl = prev.playUrl;
+    currentPlayHeaders = prev.playHeaders;
+    currentEpisodes = prev.episodes;
+  } else {
+    overlay = 'none';
+    secondary = null;
+  }
   document.body.style.background = '';
   void renderTab();
+}
+
+/** 全局底部返回键：有历史时显示，逐层回到上一级页面。 */
+function renderBackButton() {
+  app.dataset.overlay = overlay;
+  const slot = app.querySelector<HTMLElement>('#back-slot');
+  if (!slot) return;
+  slot.innerHTML = navStack.length > 0 || overlay !== 'none'
+    ? `<button class="back-fab" id="back-fab" title="返回上一级">${icons.back}<span>返回</span></button>`
+    : '';
+  slot.querySelector('#back-fab')?.addEventListener('click', () => goBack());
 }
 
 window.addEventListener('keydown', (e) => {
@@ -1064,4 +1121,5 @@ window.addEventListener('popstate', () => {
 });
 
 await store.init();
+await applySafeArea();
 render();

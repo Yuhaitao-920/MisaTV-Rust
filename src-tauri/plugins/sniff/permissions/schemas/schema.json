@@ -319,10 +319,22 @@
           "markdownDescription": "Denies the sniff command without any pre-configured scope."
         },
         {
-          "description": "允许前端调用网页嗅探与网盘扫码登录命令\n#### This default permission set includes:\n\n- `allow-sniff`\n- `allow-drive-login`",
+          "description": "Enables the window_insets command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-window-insets",
+          "markdownDescription": "Enables the window_insets command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the window_insets command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-window-insets",
+          "markdownDescription": "Denies the window_insets command without any pre-configured scope."
+        },
+        {
+          "description": "允许前端调用网页嗅探与网盘扫码登录命令\n#### This default permission set includes:\n\n- `allow-sniff`\n- `allow-drive-login`\n- `allow-window-insets`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "允许前端调用网页嗅探与网盘扫码登录命令\n#### This default permission set includes:\n\n- `allow-sniff`\n- `allow-drive-login`"
+          "markdownDescription": "允许前端调用网页嗅探与网盘扫码登录命令\n#### This default permission set includes:\n\n- `allow-sniff`\n- `allow-drive-login`\n- `allow-window-insets`"
         }
       ]
     }

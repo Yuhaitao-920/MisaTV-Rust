@@ -71,6 +71,16 @@ pub struct DriveLoginResult {
     pub error: String,
 }
 
+/// Android 系统栏高度（dp），供前端对齐上游 SafeArea。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowInsets {
+    #[serde(default)]
+    pub top: f64,
+    #[serde(default)]
+    pub bottom: f64,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SniffResult {
