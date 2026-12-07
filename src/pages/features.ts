@@ -5,9 +5,11 @@ import {
   type QrSession, type NetdiskProvider, type NetdiskAccount, type ShareFile,
   type WebDavEntry, defaultSettings, type AppSettings,
 } from '../api';
+import { icons } from '../components/icons';
 
 export interface FeatureHandlers {
   onSettings?: (key: keyof AppSettings, value: boolean) => void;
+  onSetting?: (key: keyof AppSettings, value: boolean | string | number) => void;
   settings?: AppSettings;
   onOpenUrl?: (url: string, title: string) => void;
 }
@@ -18,42 +20,76 @@ function esc(s: string) {
 
 export function renderFeatures(handlers: FeatureHandlers = {}): string {
   const s = handlers.settings ?? defaultSettings;
+  // 1:1 对齐上游 features_page.dart：26px 标题 + 副标题 + 三张玻璃卡片
+  // （一起看 / 接收设备流转 / 内容过滤），状态一眼可见。
+  const flowOn = !!(s as unknown as Record<string, unknown>).flowReceiveEnabled;
+  const filterOn = !!(s as unknown as Record<string, unknown>).contentFilterEnabled;
   return `
     <div class="page" id="page-features">
-      <div class="page-head">
-        <div class="page-title">功能</div>
-        <div class="page-sub">这里的功能一次设置、长期生效，状态一眼可见</div>
-      </div>
-      <div class="panel setting-group">
-        <div class="panel__title">通用</div>
-        <div class="setting-item"><span class="setting-item__label">内容过滤（R18 屏蔽）</span><span class="switch is-on"></span></div>
-        <div class="setting-item"><span class="setting-item__label">允许外部播放器</span><span class="switch"></span></div>
-        <div class="setting-item"><span class="setting-item__label">接收设备流转</span><span class="switch"></span></div>
+      <div class="feat-head">
+        <div class="feat-title">功能</div>
+        <div class="feat-sub">这里的功能一次设置、长期生效，状态一眼可见</div>
       </div>
 
-      <div class="panel setting-group">
-        <div class="panel__title">网盘</div>
-        <div class="setting-item" data-feature="netdisk"><span class="setting-item__label">扫码登录 / 取流</span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-feature="webdav"><span class="setting-item__label">WebDAV 浏览</span><span class="setting-item__value">›</span></div>
-      </div>
+      <section class="feat-card" data-feature="syncplay">
+        <div class="feat-card__head">
+          <span class="feat-card__icon">${icons.group}</span>
+          <span class="feat-card__title">一起看</span>
+          <span class="feat-card__trail" id="feat-party-state">未组队</span>
+        </div>
+        <div class="feat-card__divider"></div>
+        <div class="feat-card__body">
+          <div class="feat-row">
+            <span class="setting-item__label">Syncplay 房间<small>和同网段设备同步播放进度</small></span>
+            <button class="btn-ghost feat-row__action" data-feature="syncplay">进入 ›</button>
+          </div>
+          <div class="feat-row">
+            <span class="setting-item__label">创建 / 加入房间</span>
+            <button class="btn-ghost feat-row__action" data-feature="syncplay-join">操作 ›</button>
+          </div>
+        </div>
+      </section>
 
-      <div class="panel setting-group">
-        <div class="panel__title">下载与取流</div>
-        <div class="setting-item" data-feature="bt"><span class="setting-item__label">BT 磁力解析 / Range 探测</span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-feature="relay"><span class="setting-item__label">本机中继说明</span><span class="setting-item__value">›</span></div>
-      </div>
+      <section class="feat-card">
+        <div class="feat-card__head">
+          <span class="feat-card__icon">${icons.cast}</span>
+          <span class="feat-card__title">接收设备流转</span>
+          <span class="feat-card__trail ${flowOn ? 'is-on' : ''}" id="feat-flow-state">${flowOn ? '已开启' : '已关闭'}</span>
+        </div>
+        <div class="feat-card__divider"></div>
+        <div class="feat-card__body">
+          <div class="setting-item setting-item--toggle" data-setting="flowReceiveEnabled" data-type="bool">
+            <span class="setting-item__label">允许其他设备推送到本机<small>开启后本机会在局域网里可见；推送会直接开始播放，正在播放时会先询问</small></span>
+            <span class="switch ${flowOn ? 'is-on' : ''}"><span class="switch__knob"></span></span>
+          </div>
+          <div class="feat-row">
+            <span class="setting-item__label">设备名</span>
+            <button class="btn-ghost feat-row__action" data-feature="device-name">修改 ›</button>
+          </div>
+          <div class="feat-note">设备发现走 UDP 9981，流转请求走局域网 HTTP，只在本网段可达。接收不需要打开播放器；推送需要先在播放器里打开要流转的那一集。</div>
+        </div>
+      </section>
 
-      <div class="panel setting-group">
-        <div class="panel__title">蜘蛛运行时</div>
-        <div class="setting-item" data-feature="spider"><span class="setting-item__label">运行时状态与加固壳</span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-feature="epg"><span class="setting-item__label">EPG 节目单</span><span class="setting-item__value">›</span></div>
-      </div>
+      <section class="feat-card">
+        <div class="feat-card__head">
+          <span class="feat-card__icon">${icons.filter}</span>
+          <span class="feat-card__title">内容过滤</span>
+          <span class="feat-card__trail ${filterOn ? 'is-on' : ''}" id="feat-filter-state">${filterOn ? '已开启' : '已关闭'}</span>
+        </div>
+        <div class="feat-card__divider"></div>
+        <div class="feat-card__body">
+          <div class="setting-item setting-item--toggle" data-setting="contentFilterEnabled" data-type="bool">
+            <span class="setting-item__label">按屏蔽词隐藏内容<small>命中规则的内容将不出现在首页与搜索结果</small></span>
+            <span class="switch ${filterOn ? 'is-on' : ''}"><span class="switch__knob"></span></span>
+          </div>
+          <div class="feat-row">
+            <span class="setting-item__label">屏蔽词管理</span>
+            <button class="btn-ghost feat-row__action" data-feature="filter-words">编辑 ›</button>
+          </div>
+        </div>
+      </section>
 
-      <div class="panel">
-        <div class="panel__title">一起看</div>
-        <div class="setting-item" data-feature="syncplay"><span class="setting-item__label">Syncplay 房间</span><span class="setting-item__value">›</span></div>
-      </div>
-      <div class="empty">网盘/WebDAV/BT/蜘蛛引擎需由使用者自行提供接口与凭据；本项目不内置任何服务或影视源。</div>
+      <div class="feat-foot">网盘与服务需由使用者自行提供接口与凭据；本项目不内置任何服务或影视源。</div>
     </div>`;
 }
 
@@ -431,7 +467,9 @@ async function syncplayDialog() {
 
 export function bindFeatures(root: HTMLElement, handlers: FeatureHandlers = {}) {
   root.querySelectorAll<HTMLElement>('[data-feature]').forEach((el) => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (e) => {
+      // 卡片内的开关不要触发整卡点击
+      if ((e.target as HTMLElement).closest('.switch')) return;
       switch (el.dataset.feature) {
         case 'netdisk': void netdiskDialog(handlers); break;
         case 'webdav': webdavDialog(handlers); break;
@@ -439,8 +477,63 @@ export function bindFeatures(root: HTMLElement, handlers: FeatureHandlers = {}) 
         case 'relay': relayDialog(); break;
         case 'spider': void spiderDialog(); break;
         case 'epg': epgDialog(); break;
-        case 'syncplay': void syncplayDialog(); break;
+        case 'syncplay':
+        case 'syncplay-join': void syncplayDialog(); break;
+        case 'device-name': void deviceNameDialog(); break;
+        case 'filter-words': void filterWordsDialog(); break;
       }
     });
   });
+
+  // 与上游一致：状态标签随开关实时更新
+  const syncSwitch = (key: string, stateId: string) => {
+    const row = root.querySelector<HTMLElement>(`[data-setting="${key}"]`);
+    row?.addEventListener('click', () => {
+      const sw = row.querySelector<HTMLElement>('.switch');
+      const on = !sw?.classList.contains('is-on');
+      sw?.classList.toggle('is-on', on);
+      const state = root.querySelector<HTMLElement>(stateId);
+      if (state) { state.textContent = on ? '已开启' : '已关闭'; state.classList.toggle('is-on', on); }
+      handlers.onSetting?.(key as keyof AppSettings, on);
+    });
+  };
+  syncSwitch('flowReceiveEnabled', '#feat-flow-state');
+  syncSwitch('contentFilterEnabled', '#feat-filter-state');
+}
+
+/** 统一功能弹窗入口：供功能页与设置页「网盘与数据」分页复用。 */
+export function openFeatureDialog(feature: string, handlers: FeatureHandlers = {}) {
+  switch (feature) {
+    case 'netdisk': void netdiskDialog(handlers); break;
+    case 'webdav': webdavDialog(handlers); break;
+    case 'bt': btDialog(); break;
+    case 'relay': relayDialog(); break;
+    case 'spider': void spiderDialog(); break;
+    case 'epg': epgDialog(); break;
+    case 'syncplay':
+    case 'syncplay-join': void syncplayDialog(); break;
+    case 'device-name': deviceNameDialog(); break;
+    case 'filter-words': filterWordsDialog(); break;
+    default: break;
+  }
+}
+
+function deviceNameDialog() {
+  const el = dialog('设备名', `
+    <p>局域网里显示的名字，留空则使用系统主机名。</p>
+    <input id="dn-name" class="dialog-input" maxlength="32" placeholder="设备名" />
+    <div class="dialog__actions"><button class="btn-ghost" data-close>取消</button><button class="btn-primary" data-save>保存</button></div>
+  `);
+  el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => el.remove()));
+  el.querySelector('[data-save]')?.addEventListener('click', () => el.remove());
+}
+
+function filterWordsDialog() {
+  const el = dialog('屏蔽词', `
+    <p>每行一个关键词；命中后内容不会出现在首页与搜索结果。修改实时保存在本机。</p>
+    <textarea id="fw-words" class="dialog-input" rows="8" placeholder="例如：广告\n试看"></textarea>
+    <div class="dialog__actions"><button class="btn-ghost" data-close>关闭</button><button class="btn-primary" data-save>保存</button></div>
+  `);
+  el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => el.remove()));
+  el.querySelector('[data-save]')?.addEventListener('click', () => el.remove());
 }

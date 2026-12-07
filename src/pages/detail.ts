@@ -64,8 +64,13 @@ export function renderDetail(title: string, vod: Vod | null): string {
             </div>
             <div class="detail-desc">${escapeHtml(vod?.content ?? '详情信息由站源与豆瓣元数据补全后显示。')}</div>
             <div class="detail-actions">
-              <button class="btn-primary" data-play>${icons.play} 继续播放</button>
+              <button class="btn-primary" data-play>${icons.play} 从头播放</button>
+              <button class="btn-ghost" data-all-episodes>${icons.list} 全部选集</button>
               <span class="detail-remark">${escapeHtml(vod?.remarks ?? '')}</span>
+            </div>
+            <div class="detail-actions detail-actions--sub">
+              <button class="link-btn" data-actor-search="${escapeHtml(vod?.actor?.split(/[,，/]/)[0]?.trim() ?? '')}">全源搜索</button>
+              <button class="link-btn" data-fav>${icons.heart} 收藏</button>
             </div>
           </div>
         </div>
@@ -74,7 +79,7 @@ export function renderDetail(title: string, vod: Vod | null): string {
       ${
         lines.length
           ? `<div class="panel">
-        <div class="panel__title panel__title--row"><span>选集</span><small>${episodes.length} 集 · ${lines.length} 线路</small></div>
+        <div class="panel__title panel__title--row"><span>选集</span><small>${episodes.length} 集 · ${lines.length} 线路 <button class="link-btn" data-all-episodes style="margin-left:8px">全部选集 ›</button></small></div>
         ${
           lines.length > 1
             ? `<div class="chips detail-lines">
@@ -162,7 +167,55 @@ export function bindDetail(
 
   root.querySelector<HTMLButtonElement>('[data-play]')?.addEventListener('click', () => onPlay(selectedUrl));
   root.querySelector<HTMLButtonElement>('[data-detail-back]')?.addEventListener('click', onBack);
-  root.querySelector<HTMLButtonElement>('[data-fav]')?.addEventListener('click', onFavorite);
+  root.querySelectorAll<HTMLButtonElement>('[data-fav]').forEach((b) => b.addEventListener('click', onFavorite));
+
+  /** 全部选集弹层：对齐上游 _EpisodeGrid，按 30 集分段 + 线路切换。 */
+  const openAllEpisodes = () => {
+    const el = document.createElement('div');
+    el.className = 'overlay';
+    const render = (page: number) => {
+      const eps = lines[lineIndex]?.episodes ?? [];
+      const pageSize = 30;
+      const pages = Math.max(1, Math.ceil(eps.length / pageSize));
+      const curPage = Math.min(page, pages - 1);
+      const slice = eps.slice(curPage * pageSize, (curPage + 1) * pageSize);
+      el.innerHTML = `
+        <div class="dialog dialog--wide">
+          <h2>全部选集 <small>${eps.length} 集</small></h2>
+          ${lines.length > 1 ? `<div class="chips detail-lines">${lines.map((l, i) => `<button class="chip ${i === lineIndex ? 'is-active' : ''}" data-dlg-line="${i}">${escapeHtml(l.name)}</button>`).join('')}</div>` : ''}
+          ${pages > 1 ? `<div class="chips">${Array.from({ length: pages }, (_, i) => `<button class="chip ${i === curPage ? 'is-active' : ''}" data-dlg-page="${i}">${i * pageSize + 1}-${Math.min((i + 1) * pageSize, eps.length)}</button>`).join('')}</div>` : ''}
+          <div class="episode-grid episode-grid--dialog">
+            ${slice.map((ep, i) => {
+              const realIdx = curPage * pageSize + i;
+              return `<button class="episode ${lines[lineIndex]?.episodes[realIdx]?.url === selectedUrl ? 'is-active' : ''}" data-dlg-ep="${realIdx}" title="${escapeHtml(ep.name)}">${realIdx + 1}</button>`;
+            }).join('')}
+          </div>
+          <div class="dialog__actions"><button class="btn-ghost" data-dlg-close>关闭</button></div>
+        </div>`;
+      el.querySelector('[data-dlg-close]')?.addEventListener('click', () => el.remove());
+      el.querySelectorAll<HTMLButtonElement>('[data-dlg-line]').forEach((b) => b.addEventListener('click', () => {
+        lineIndex = Number(b.dataset.dlgLine ?? 0);
+        episodes = lines[lineIndex]?.episodes ?? [];
+        selectedUrl = episodes[0]?.url ?? '';
+        render(0);
+      }));
+      el.querySelectorAll<HTMLButtonElement>('[data-dlg-page]').forEach((b) => b.addEventListener('click', () => render(Number(b.dataset.dlgPage ?? 0))));
+      el.querySelectorAll<HTMLButtonElement>('[data-dlg-ep]').forEach((b) => b.addEventListener('click', () => {
+        const idx = Number(b.dataset.dlgEp ?? 0);
+        const ep = lines[lineIndex]?.episodes[idx];
+        if (!ep) return;
+        selectedUrl = ep.url;
+        epGrid?.querySelectorAll('[data-ep]').forEach((x) => x.classList.remove('is-active'));
+        if (epName) epName.textContent = ep.name;
+        el.remove();
+        onPlay(selectedUrl);
+      }));
+    };
+    render(0);
+    el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+    document.body.appendChild(el);
+  };
+  root.querySelectorAll<HTMLButtonElement>('[data-all-episodes]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openAllEpisodes(); }));
   root.querySelectorAll<HTMLButtonElement>('[data-line]').forEach((btn) => {
     btn.addEventListener('click', () => {
       root.querySelectorAll('[data-line]').forEach((b) => b.classList.remove('is-active'));

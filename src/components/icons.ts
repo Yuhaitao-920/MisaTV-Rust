@@ -36,6 +36,10 @@ export const icons = {
   danmaku: wrap('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/>'),
   details: wrap('<path d="M5 20V10M12 20V4M19 20v-7"/>'),
   speed: wrap('<path d="M12 14l4-4"/><circle cx="12" cy="14" r="8"/><path d="M12 4v2M20 12h2M4 12H2M18 6l1.5-1.5"/>'),
+  group: wrap('<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 13a5 5 0 0 1 3 5v2"/>'),
+  shield: wrap('<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+  cloud: wrap('<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z"/>'),
+  info: wrap('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>'),
 } as const;
 
 export type IconName = keyof typeof icons;

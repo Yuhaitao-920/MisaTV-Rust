@@ -60,6 +60,10 @@ export interface AppSettings {
   aspectRatio: string;
   defaultRate: number;
   homeColumns: number;
+  /** 功能页：接收其他设备流转（对齐上游 flowReceiveEnabled） */
+  flowReceiveEnabled?: boolean;
+  /** 功能页：内容过滤开关（对齐上游 contentFilter.enabled） */
+  contentFilterEnabled?: boolean;
 }
 
 export interface AppState {
@@ -124,6 +128,8 @@ export const defaultSettings: AppSettings = {
   aspectRatio: '默认',
   defaultRate: 1,
   homeColumns: 3,
+  flowReceiveEnabled: false,
+  contentFilterEnabled: true,
 };
 
 const fallback: AppState = {

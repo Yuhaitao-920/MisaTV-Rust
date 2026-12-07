@@ -39,6 +39,16 @@ export interface HomeRenderState {
   profileName?: string;
   /** 当前分类是否有筛选项；无则筛选按钮置灰。 */
   hasFilters?: boolean;
+  /** 上游 _PageBar：当前页 / 总页数 / 是否还有下一页。 */
+  page?: number;
+  pageCount?: number;
+  hasMore?: boolean;
+  /** 上游 _Header：命中过滤规则被隐藏的条数。 */
+  hiddenCount?: number;
+  /** 加载失败原因（对齐上游 EmptyState「加载失败」+ 重试 / 切换站点）。 */
+  loadError?: string;
+  /** 分类下钻路径（上游 _folders），非空时显示「返回」条。 */
+  folderPath?: string[];
 }
 
 export function renderHome(
@@ -60,6 +70,12 @@ export function renderHome(
   ];
   const activeCat = state.activeCategoryId ?? '';
   const activeCatName = chips.find((c) => c.id === activeCat)?.name ?? '推荐';
+  const page = state.page ?? 1;
+  const pageCount = state.pageCount ?? 1;
+  const hasMore = state.hasMore ?? false;
+  const hidden = state.hiddenCount ?? 0;
+  const folderPath = state.folderPath ?? [];
+  const loadError = state.loadError ?? '';
 
   return `
     <div class="page page--home" id="page-home">
@@ -82,6 +98,7 @@ export function renderHome(
         <button class="site-pill" data-action="site-manager" title="切换站点 / 管理订阅">
           ${icons.dns}<span>${escapeHtml(siteName)}</span>${icons.unfold}
         </button>
+        ${hidden ? `<span class="site-filtered">${icons.shield}<span>已过滤 ${hidden} 条</span></span>` : ''}
         <span class="site-count">${siteCount} 个可用站点</span>
         ${
           showQuote
@@ -103,6 +120,29 @@ export function renderHome(
           ${icons.filter}<span>筛选</span>
         </button>
       </div>
+
+      ${
+        folderPath.length
+          ? `<div class="folder-bar">
+               <button class="folder-bar__back" data-action="folder-back">${icons.back}<span>返回分类</span></button>
+               <span class="folder-bar__path">${escapeHtml(folderPath.join(' / '))}</span>
+             </div>`
+          : ''
+      }
+
+      ${
+        loadError
+          ? `<div class="empty empty--guide">
+               <div class="empty__icon">${icons.dns}</div>
+               <div class="empty__title">加载失败</div>
+               <div class="empty__msg">${escapeHtml(loadError)}</div>
+               <div class="empty__actions">
+                 <button class="btn-primary" data-action="retry">重试</button>
+                 <button class="btn-ghost" data-action="site-manager">切换站点</button>
+               </div>
+             </div>`
+          : ''
+      }
 
       ${
         loading
@@ -133,6 +173,17 @@ export function renderHome(
                  <div class="empty__msg">这个站点暂时没有内容，换一个站点或分类看看</div>
                </div>`
       }
+
+      ${
+        !loading && vods.length && activeCat
+          ? `<div class="page-bar">
+               <button class="page-bar__btn" data-page="prev" ${page <= 1 ? 'disabled' : ''}>${icons.back}<span>上一页</span></button>
+               <span class="page-bar__label">${page}${pageCount ? ` / ${pageCount}` : ''}</span>
+               <button class="page-bar__btn" data-page="next" ${!hasMore ? 'disabled' : ''}><span>下一页</span>${icons.chevron}</button>
+             </div>`
+          : ''
+      }
+      <button class="back-to-top" data-action="back-to-top" title="回到顶部">↑</button>
     </div>`;
 }
 
@@ -143,6 +194,9 @@ export interface HomeHandlers {
   onSiteManager?: () => void;
   onQuoteSearch?: (keyword: string) => void;
   onFilter?: () => void;
+  onPage?: (delta: number) => void;
+  onRetry?: () => void;
+  onFolderBack?: () => void;
 }
 
 export function bindHome(root: HTMLElement, handlers: HomeHandlers) {
@@ -180,4 +234,17 @@ export function bindHome(root: HTMLElement, handlers: HomeHandlers) {
     btn.addEventListener('click', () => (handlers.onSiteManager ?? handlers.openImport)());
   });
   root.querySelector('[data-action="filter"]')?.addEventListener('click', () => handlers.onFilter?.());
+  root.querySelector('[data-action="retry"]')?.addEventListener('click', () => handlers.onRetry?.());
+  root.querySelector('[data-action="folder-back"]')?.addEventListener('click', () => handlers.onFolderBack?.());
+  root.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((btn) => {
+    btn.addEventListener('click', () => handlers.onPage?.(btn.dataset.page === 'next' ? 1 : -1));
+  });
+  // 回到顶部：滚动超过一屏才显示
+  const backTop = root.querySelector<HTMLElement>('[data-action="back-to-top"]');
+  if (backTop) {
+    const sync = () => backTop.classList.toggle('is-visible', (root as HTMLElement).scrollTop > 400);
+    root.addEventListener('scroll', sync, { passive: true });
+    sync();
+    backTop.addEventListener('click', () => (root as HTMLElement).scrollTo({ top: 0, behavior: 'smooth' }));
+  }
 }

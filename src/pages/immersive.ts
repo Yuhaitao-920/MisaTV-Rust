@@ -131,6 +131,38 @@ export function renderImmersiveHome(
     </div>`;
 }
 
+/**
+ * 沉浸式外壳包裹：上游 ImmersiveShell 给功能/设置外的页面统一的大屏顶栏与聚光背景。
+ * 内容页复用常规渲染函数（表单/列表在 TV 上仍是同一套），只换外壳与字号。
+ */
+export function wrapImmersive(content: string, label: string): string {
+  return `
+    <div class="im-page im-page--sub" id="page-${label}">
+      <div class="im-topbar">
+        <span class="im-source__dot"></span>
+        <span class="im-topbar__label">${escapeHtml(label)}</span>
+        <div class="im-topbar__spacer"></div>
+        <div class="im-clock" id="im-clock"></div>
+      </div>
+      <div class="im-sub-body">${content}</div>
+    </div>`;
+}
+
+/** 沉浸式追片页：上游 ImmersiveLibraryPage 用大标题 + 历史/收藏胶囊，窄屏改为两行避免溢出。 */
+export function renderImmersiveLibrary(inner: string): string {
+  return wrapImmersive(inner, '追片');
+}
+
+/** 沉浸式搜索页：上游 ImmersiveSearchPage 显示 32px 大标题与提示。 */
+export function renderImmersiveSearch(inner: string): string {
+  return wrapImmersive(inner, '搜索');
+}
+
+/** 沉浸式直播页：上游 ImmersiveLivePage 用大标题 + 频道网格。 */
+export function renderImmersiveLive(inner: string): string {
+  return wrapImmersive(inner, '直播');
+}
+
 function renderImSkeleton(): string {
   return `
     <div class="im-skeleton">

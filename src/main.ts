@@ -28,12 +28,15 @@ import {
 import { bindNav, renderNav, type TabKey } from './components/nav';
 import { store } from './store';
 import { bindHome, renderHome } from './pages/home';
-import { bindImmersive, renderImmersiveHome } from './pages/immersive';
+import {
+  bindImmersive, renderImmersiveHome,
+  wrapImmersive, renderImmersiveSearch, renderImmersiveLive, renderImmersiveLibrary,
+} from './pages/immersive';
 import { bindSearch, renderSearch } from './pages/search';
 import { bindLive, renderLive } from './pages/live';
 import { bindLibrary, renderLibrary, type LibraryTab } from './pages/library';
-import { bindFeatures, renderFeatures } from './pages/features';
-import { bindSettings, renderSettings } from './pages/settings';
+import { bindFeatures, renderFeatures, openFeatureDialog } from './pages/features';
+import { bindSettings, renderSettings, type SettingsPageKey } from './pages/settings';
 import { bindDetail, parseEpisodes, renderDetail } from './pages/detail';
 import { bindPlayer, renderPlayer } from './pages/player';
 
@@ -79,6 +82,8 @@ let viewMode: ViewMode = (() => {
   }
 })();
 let libraryTab: LibraryTab = 'history';
+/** 设置页当前分页（对齐上游四分页），切换 Tab 后保持。 */
+let settingsPage: SettingsPageKey = 'content';
 /** 从首页台词点击发起的搜索：切到搜索页后自动填入并搜索。 */
 let pendingSearchKeyword = '';
 let requestSearchTimer: number | undefined;
@@ -344,8 +349,11 @@ function paintHome(host: HTMLElement, list: VodList, loading = false, activeSite
     activeSiteName,
     activeCategoryId: activeCategoryId,
     loading,
+    page: list.page,
+    pageCount: list.pageCount,
+    hasMore: !!list.pageCount && list.page < list.pageCount,
   });
-  bindHome(host, homeHandlers(host));
+  bindHome(host, homeHandlers(host, list));
 }
 
 /**
@@ -438,8 +446,24 @@ function ensureDefaultSite() {
 }
 
 /** 首页统一的事件绑定，缓存渲染与实时渲染共用。 */
-function homeHandlers(host: HTMLElement) {
+function homeHandlers(host: HTMLElement, list?: VodList) {
   return {
+    onPage: (delta: number) => {
+      const cur = list?.page ?? 1;
+      const target = cur + delta;
+      if (target < 1 || (list?.pageCount && target > list.pageCount)) return;
+      const gen = ++homeGeneration;
+      paintHome(host, { list: [], categories: list?.categories ?? [], page: target, pageCount: list?.pageCount ?? 1 }, true, currentSiteDisplayName());
+      void fetchHome(activeSiteKey, activeCategoryId, target)
+        .then((next) => {
+          if (currentTab !== 'home' || gen !== homeGeneration) return;
+          homeAllList = next;
+          paintHome(host, next, false, currentSiteDisplayName());
+        })
+        .catch(() => { if (currentTab === 'home' && gen === homeGeneration) void renderTab(); });
+    },
+    onRetry: () => void renderTab(),
+    onFolderBack: () => void renderTab(),
     openDetail: (id: string, title: string) => {
       const vod = listCache.find((v) => v.id === id) ?? { id, name: title };
       openDetail(id, title, vod);
@@ -510,6 +534,30 @@ function homeHandlers(host: HTMLElement) {
     onQuoteSearch: (keyword: string) => requestSearch(keyword),
     onFilter: () => showToast('当前分类暂无可用筛选项'),
   };
+}
+
+/** 沉浸式模式：把常规页内容套进上游 ImmersiveShell 的大屏外壳。 */
+function imShell(html: string, kind: 'search' | 'live' | 'library' | 'feature' | 'setting'): string {
+  if (viewMode !== 'immersive') return html;
+  switch (kind) {
+    case 'search': return renderImmersiveSearch(html);
+    case 'live': return renderImmersiveLive(html);
+    case 'library': return renderImmersiveLibrary(html);
+    case 'feature': return wrapImmersive(html, '功能');
+    case 'setting': return wrapImmersive(html, '设置');
+  }
+}
+
+/** 设置页功能入口 → 打开对应功能弹窗（网盘 / WebDAV / BT / 蜘蛛 / 一起看等）。 */
+function openFeatureFromSettings(feature: string) {
+  openFeatureDialog(feature, {
+    settings: store.state?.settings,
+    onSetting: async (key, value) => {
+      const s = store.state?.settings ?? ({} as AppSettings);
+      await store.patch({ settings: { ...s, [key]: value } });
+    },
+    onOpenUrl: (url, title) => openPlayer(title, url),
+  });
 }
 
 async function renderTab() {
@@ -621,10 +669,10 @@ async function renderTab() {
       break;
     }
     case 'search':
-      host.innerHTML = renderSearch(
+      host.innerHTML = imShell(renderSearch(
         store.state?.searchHistory ?? [],
         (store.state?.siteConfigs ?? []).filter((s) => s.enabled !== false).length,
-      );
+      ), 'search');
       bindSearch(host, {
         openDetail: (vod) => openDetail(vod.id, vod.name, vod),
         onSearch: async (keyword) => {
@@ -639,7 +687,7 @@ async function renderTab() {
       });
       break;
     case 'live':
-      host.innerHTML = renderLive(store.state);
+      host.innerHTML = imShell(renderLive(store.state), 'live');
       bindLive(host, {
         onImport: () =>
           renderTextImportDialog(
@@ -658,7 +706,7 @@ async function renderTab() {
       });
       break;
     case 'library':
-      host.innerHTML = renderLibrary(store.state, libraryTab);
+      host.innerHTML = imShell(renderLibrary(store.state, libraryTab), 'library');
       bindLibrary(host, {
         onTab: (tab) => {
           libraryTab = tab;
@@ -673,15 +721,29 @@ async function renderTab() {
       });
       break;
     case 'features':
-      host.innerHTML = renderFeatures({ settings: store.state?.settings });
+      host.innerHTML = imShell(renderFeatures({ settings: store.state?.settings }), 'feature');
       bindFeatures(host, {
         settings: store.state?.settings,
         onOpenUrl: (url, title) => openPlayer(title, url),
+        onSetting: async (key, value) => {
+          const s = store.state?.settings ?? ({} as AppSettings);
+          await store.patch({ settings: { ...s, [key]: value } });
+        },
       });
       break;
-    case 'settings':
-      host.innerHTML = renderSettings(store.state?.settings, store.state?.theme ?? 'dark', viewMode);
+    case 'settings': {
+      const siteConfigs = store.state?.siteConfigs ?? [];
+      host.innerHTML = imShell(renderSettings(store.state?.settings, store.state?.theme ?? 'dark', viewMode, {
+        page: settingsPage,
+        siteCount: siteConfigs.length,
+        usableSiteCount: siteConfigs.filter((s) => s.enabled !== false).length,
+      }), 'setting');
       bindSettings(host, {
+        page: settingsPage,
+        onPage: (page) => { settingsPage = page; void renderTab(); },
+        siteCount: siteConfigs.length,
+        usableSiteCount: siteConfigs.filter((s) => s.enabled !== false).length,
+        onFeature: (feature) => openFeatureFromSettings(feature),
         onImport: () => renderImportDialog(() => void renderTab()),
         onViewMode: () => setViewMode(viewMode === 'phone' ? 'immersive' : 'phone'),
         onTheme: async () => {
@@ -750,6 +812,7 @@ async function renderTab() {
         },
       });
       break;
+    }
   }
 
   navSlot.innerHTML = renderNav(currentTab, (key) => {

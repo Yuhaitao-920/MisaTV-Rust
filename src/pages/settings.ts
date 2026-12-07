@@ -1,5 +1,14 @@
+/**
+ * 设置页：1:1 对齐上游 lib/ui/pages/settings_page.dart
+ * - 安卓端使用 Material 顶部 Tab（下划线指示器，可横向滚动），不是玻璃胶囊。
+ * - 四个分页：内容与订阅 / 播放与外观 / 网盘与数据 / 安全与关于。
+ * - 每个分页用可折叠 Section（订阅配置 / 站点 / 播放 / 外观 / 网盘 / 数据 / 安全）。
+ */
 import type { AppSettings } from '../api';
 import { defaultSettings } from '../api';
+import { icons } from '../components/icons';
+
+export type SettingsPageKey = 'content' | 'play' | 'drive' | 'safety';
 
 export interface SettingsHandlers {
   onImport?: () => void;
@@ -13,7 +22,20 @@ export interface SettingsHandlers {
   onTombstone?: () => void;
   onAbout?: () => void;
   onSetting?: (key: keyof AppSettings, value: boolean | string | number) => void;
+  onFeature?: (feature: string) => void;
+  siteCount?: number;
+  usableSiteCount?: number;
+  /** 当前分页，由 main.ts 保存/恢复 */
+  page?: SettingsPageKey;
+  onPage?: (page: SettingsPageKey) => void;
 }
+
+const PAGES: Array<{ key: SettingsPageKey; label: string; icon: string }> = [
+  { key: 'content', label: '内容与订阅', icon: 'library' },
+  { key: 'play', label: '播放与外观', icon: 'play' },
+  { key: 'drive', label: '网盘与数据', icon: 'cloud' },
+  { key: 'safety', label: '安全与关于', icon: 'shield' },
+];
 
 function toggleRow(key: keyof AppSettings, label: string, on: boolean, hint = ''): string {
   return `
@@ -23,44 +45,79 @@ function toggleRow(key: keyof AppSettings, label: string, on: boolean, hint = ''
     </div>`;
 }
 
-function valueRow(key: keyof AppSettings, label: string, value: string): string {
+function valueRow(key: keyof AppSettings, label: string, value: string, hint = ''): string {
   return `
     <div class="setting-item" data-setting="${key}" data-type="value">
-      <span class="setting-item__label">${label}</span>
-      <span class="setting-item__value">${value}</span>
+      <span class="setting-item__label">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+      <span class="setting-item__value">${value} ›</span>
     </div>`;
 }
 
-export function renderSettings(settings?: AppSettings, theme = 'dark', viewMode = 'phone'): string {
-  const s = settings ?? defaultSettings;
+function actionRow(action: string, label: string, value = '', hint = ''): string {
   return `
-    <div class="page" id="page-settings">
-      <div class="page-head">
-        <div>
-          <div class="page-title">设置</div>
-          <div class="page-sub">所有数据都只保存在这台设备上</div>
+    <div class="setting-item" data-action="${action}">
+      <span class="setting-item__label">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+      <span class="setting-item__value">${value || '›'}</span>
+    </div>`;
+}
+
+/** 可折叠 Section：标题行点击展开/收起，对齐上游 _Section。 */
+function section(title: string, icon: string, trailing: string, body: string, open = false): string {
+  return `
+    <section class="set-section ${open ? 'is-open' : ''}">
+      <button class="set-section__head" data-section-toggle>
+        <span class="set-section__icon">${icons[icon as keyof typeof icons] ?? icons.settings}</span>
+        <span class="set-section__title">${title}</span>
+        <span class="set-section__trail">${trailing}</span>
+        <span class="set-section__arrow">${icons.chevron}</span>
+      </button>
+      <div class="set-section__body">${body}</div>
+    </section>`;
+}
+
+export function renderSettings(settings?: AppSettings, theme = 'dark', viewMode = 'phone', handlers: SettingsHandlers = {}): string {
+  const s = settings ?? defaultSettings;
+  const page = handlers.page ?? 'content';
+  const siteCount = handlers.siteCount ?? 0;
+  const usable = handlers.usableSiteCount ?? siteCount;
+
+  const tabs = `
+    <div class="set-tabs" id="set-tabs">
+      ${PAGES.map((p) => `
+        <button class="set-tab ${page === p.key ? 'is-active' : ''}" data-set-page="${p.key}">
+          <span class="set-tab__icon">${icons[p.icon as keyof typeof icons] ?? icons.settings}</span>
+          <span>${p.label}</span>
+        </button>`).join('')}
+    </div>`;
+
+  let content = '';
+
+  if (page === 'content') {
+    content = `
+      ${section('订阅配置', 'library', `${siteCount} 个`, `
+        <div class="set-actions">
+          <button class="btn-ghost" data-action="import">${icons.plus} 导入订阅</button>
+          <button class="btn-ghost" data-action="site-check">站点体检</button>
+          <button class="btn-ghost" data-action="tombstone">订阅历史 / 墓碑</button>
         </div>
-        <button class="btn-ghost" data-action="import">导入源</button>
-      </div>
-
-      <div class="panel setting-group">
-        <div class="panel__title">订阅</div>
-        <div class="setting-item" data-action="import"><span class="setting-item__label">导入 TVBox JSON / 本地包</span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-action="site-check"><span class="setting-item__label">站点体检</span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-action="tombstone"><span class="setting-item__label">墓碑与本地新增源</span><span class="setting-item__value">›</span></div>
-      </div>
-
-      <div class="panel setting-group">
-        <div class="panel__title">外观</div>
-        <div class="setting-item" data-action="theme"><span class="setting-item__label">主题</span><span class="setting-item__value">${{ light: '浅色', dark: '深色', system: '跟随系统' }[theme] ?? '深色'}</span></div>
-        <div class="setting-item" data-action="view-mode"><span class="setting-item__label">界面样式<small>手机界面 / TV 沉浸界面</small></span><span class="setting-item__value">${viewMode === 'immersive' ? 'TV 沉浸' : '手机'} ›</span></div>
-        <div class="setting-item" data-action="seed"><span class="setting-item__label">主题色</span><span class="setting-item__value">浅绿 ›</span></div>
-        ${toggleRow('immersiveMode', '沉浸观影模式', s.immersiveMode, '播放时隐藏状态栏')}
-        ${valueRow('homeColumns', '首页列数', `${s.homeColumns} 列`)}
-      </div>
-
-      <div class="panel setting-group">
-        <div class="panel__title">播放</div>
+        ${siteCount ? `<div class="setting-item"><span class="setting-item__label">已导入订阅</span><span class="setting-item__value">${siteCount} 份</span></div>` : `<div class="set-hint">还没有配置，导入 TVBox JSON 订阅开始使用。</div>`}
+      `, true)}
+      ${section('站点', 'dns', `${usable} / ${siteCount} 可用`, `
+        <div class="setting-item"><span class="setting-item__label">可用站点<small>首页顶部可切换</small></span><span class="setting-item__value">${usable} / ${siteCount}</span></div>
+        ${actionRow('site-check', '切换 / 管理站点')}
+      `, false)}
+      ${section('直播源', 'live', '', `
+        <div class="setting-item"><span class="setting-item__label">直播订阅</span><span class="setting-item__value">›</span></div>
+        ${actionRow('import-live', '导入直播 TXT / M3U')}
+      `, false)}
+      ${section('内容过滤', 'shield', '', `
+        ${actionRow('feature:filter-words', '屏蔽词管理')}
+        <div class="set-hint">命中屏蔽词的内容不会出现在首页与搜索结果。</div>
+      `, false)}
+    `;
+  } else if (page === 'play') {
+    content = `
+      ${section('播放', 'play', '', `
         ${valueRow('player', '播放器', s.player)}
         ${toggleRow('progressMemory', '进度记忆', s.progressMemory)}
         ${toggleRow('autoPlay', '自动连播', s.autoPlay)}
@@ -69,23 +126,81 @@ export function renderSettings(settings?: AppSettings, theme = 'dark', viewMode 
         ${toggleRow('danmakuEnabled', '弹幕', s.danmakuEnabled)}
         ${valueRow('danmakuSize', '弹幕字号', `${Math.round(s.danmakuSize * 100)}%`)}
         ${valueRow('danmakuOpacity', '弹幕透明度', `${Math.round(s.danmakuOpacity * 100)}%`)}
-      </div>
+      `, true)}
+      ${section('外观', 'tune', '', `
+        ${actionRow('theme', '主题', { light: '浅色', dark: '深色', system: '跟随系统' }[theme] ?? '深色')}
+        ${actionRow('view-mode', '界面样式', viewMode === 'immersive' ? 'TV 沉浸' : '手机')}
+        ${valueRow('homeColumns', '首页列数', `${s.homeColumns} 列`)}
+        ${toggleRow('immersiveMode', '沉浸观影模式', s.immersiveMode, '播放时隐藏状态栏')}
+      `, true)}
+    `;
+  } else if (page === 'drive') {
+    content = `
+      ${section('网盘', 'cloud', '', `
+        ${actionRow('feature:netdisk', '扫码登录 / Cookie 导入')}
+        <div class="set-hint">夸克 / 百度 / UC 等需在应用内扫码登录后才能取流。</div>
+      `, true)}
+      ${section('WebDAV', 'dns', '', `
+        ${actionRow('feature:webdav', 'WebDAV 浏览')}
+      `, false)}
+      ${section('数据', 'download', '', `
+        ${actionRow('backup-export', '备份导出')}
+        ${actionRow('backup-import', '备份导入')}
+        ${actionRow('log-export', '导出运行日志', '按天保存 · 保留 7 天')}
+      `, true)}
+      ${section('下载与取流', 'speed', '', `
+        ${actionRow('feature:bt', 'BT 磁力解析 / Range 探测')}
+        ${actionRow('feature:relay', '本机中继说明')}
+        ${actionRow('feature:spider', '蜘蛛运行时与加固壳')}
+      `, false)}
+    `;
+  } else {
+    content = `
+      ${section('安全', 'shield', '', `
+        <div class="setting-item"><span class="setting-item__label">内容过滤（R18 屏蔽）</span><span class="switch is-on"><span class="switch__knob"></span></span></div>
+        ${actionRow('feature:filter-words', '屏蔽词管理')}
+      `, true)}
+      ${section('关于', 'info', '', `
+        ${actionRow('about', '关于与免责声明')}
+        <div class="set-hint">MisaTV · 本地播放器与信息聚合客户端。无账号、无遥测，数据只保存在本机。</div>
+      `, true)}
+    `;
+  }
 
-      <div class="panel setting-group">
-        <div class="panel__title">数据</div>
-        <div class="setting-item" data-action="backup-export"><span class="setting-item__label">备份导出</span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-action="backup-import"><span class="setting-item__label">备份导入</span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-action="log-export"><span class="setting-item__label">导出运行日志<small>按天保存，自动保留最近 7 天</small></span><span class="setting-item__value">›</span></div>
-        <div class="setting-item" data-action="about"><span class="setting-item__label">关于与免责声明</span><span class="setting-item__value">›</span></div>
+  return `
+    <div class="page set-page" id="page-settings">
+      <div class="set-head">
+        <div class="set-head__text">
+          <div class="set-title">设置</div>
+          <div class="set-sub">所有数据都只保存在这台设备上</div>
+        </div>
+        ${page === 'content' ? `<button class="btn-primary" data-action="import">${icons.plus} 导入源</button>` : ''}
       </div>
-      <div class="empty">设置实时保存于本机，重启后保持。</div>
+      ${tabs}
+      <div class="set-body" id="set-body">${content}</div>
+      <div class="set-foot">设置实时保存于本机，重启后保持。</div>
     </div>`;
 }
 
 export function bindSettings(root: HTMLElement, handlers: SettingsHandlers = {}) {
+  // 分页切换
+  root.querySelectorAll<HTMLButtonElement>('[data-set-page]').forEach((btn) => {
+    btn.addEventListener('click', () => handlers.onPage?.(btn.dataset.setPage as SettingsPageKey));
+  });
+
+  // Section 折叠
+  root.querySelectorAll<HTMLElement>('[data-section-toggle]').forEach((head) => {
+    head.addEventListener('click', () => head.closest<HTMLElement>('.set-section')?.classList.toggle('is-open'));
+  });
+
   const action = (name: string, fn?: () => void) =>
-    root.querySelectorAll(`[data-action="${name}"]`).forEach((el) => el.addEventListener('click', () => fn?.()));
+    root.querySelectorAll<HTMLElement>(`[data-action="${name}"]`).forEach((el) => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fn?.();
+    }));
+
   action('import', handlers.onImport);
+  action('import-live', handlers.onImport);
   action('site-check', handlers.onSiteCheck);
   action('tombstone', handlers.onTombstone);
   action('theme', handlers.onTheme);
@@ -94,6 +209,11 @@ export function bindSettings(root: HTMLElement, handlers: SettingsHandlers = {})
   action('backup-import', handlers.onBackupImport);
   action('log-export', handlers.onLogExport);
   action('about', handlers.onAbout);
+
+  // 功能入口：交给 main.ts 打开对应弹窗
+  root.querySelectorAll<HTMLElement>('[data-action^="feature:"]').forEach((el) => {
+    el.addEventListener('click', () => handlers.onFeature?.((el.dataset.action ?? '').slice('feature:'.length)));
+  });
 
   root.querySelectorAll<HTMLElement>('[data-setting]').forEach((row) => {
     row.addEventListener('click', () => {
