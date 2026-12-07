@@ -261,7 +261,15 @@ pub async fn play<R: Runtime>(
 ) -> Result<Value, String> {
     let key = load_site(app, site, spider_url).await?;
     let data = call(app, &key, "playerContent", vec![flag.to_string(), id.to_string(), String::new()]).await?;
-    serde_json::from_str(&data).map_err(|e| format!("播放地址解析失败: {e}"))
+    let trimmed = data.trim();
+    // 对齐上游：加固壳可能直接返回裸播放地址，而不是 JSON 契约。
+    if trimmed.starts_with('{') || trimmed.starts_with('[') {
+        serde_json::from_str(trimmed).map_err(|e| format!("播放地址解析失败: {e}"))
+    } else if trimmed.is_empty() {
+        Err("蜘蛛没有返回播放地址".to_string())
+    } else {
+        Ok(serde_json::json!({ "url": trimmed }))
+    }
 }
 
 /// 把蜘蛛返回的 JSON 解析为 VodList（兼容 list/class 结构）。
