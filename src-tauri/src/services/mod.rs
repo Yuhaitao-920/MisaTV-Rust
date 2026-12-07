@@ -2,6 +2,7 @@ pub mod app_log;
 pub mod bt;
 pub mod cms;
 pub mod epg;
+pub mod hhplayer;
 pub mod home_cache;
 pub mod live;
 pub mod netdisk;
